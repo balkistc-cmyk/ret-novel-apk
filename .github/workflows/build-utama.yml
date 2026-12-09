@@ -29,7 +29,7 @@ jobs:
       - name: Generate Logo & Build APK Utama
         working-directory: apk-ret-utama
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npx cap add android
           npx capacitor-assets generate --android --iconBackgroundColor '#0B0D17' --splashBackgroundColor '#0B0D17'
           sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" \/>\n<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" \/>\n<\/manifest>/' android/app/src/main/AndroidManifest.xml

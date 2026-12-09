@@ -1852,33 +1852,28 @@
   </script>
 
 <script>
-document.addEventListener("DOMContentLoaded", async () => {
-  try {
-    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
-      const { LocalNotifications } = window.Capacitor.Plugins;
-      await LocalNotifications.requestPermissions();
-      await LocalNotifications.createChannel({
-        id: "ret_novel_admin",
-        name: "Notifikasi BALRETIC NOVEL Admin",
-        description: "Pemberitahuan sistem admin",
-        importance: 5,
-        visibility: 1,
-        vibration: true
-      });
-      window.kirimNotifPoni = async function(judul, pesan) {
-        await LocalNotifications.schedule({
-          notifications: [{
-            title: judul || "BALRETIC NOVEL ADMIN",
-            body: pesan || "Update admin baru",
-            id: Math.floor(Math.random() * 90000) + 1000,
-            channelId: "ret_novel_admin",
-            schedule: { at: new Date(Date.now() + 200) }
-          }]
-        });
-      };
+(function() {
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.includes('/rest/v1/notifications') && init && init.method && init.method.toUpperCase() === 'POST' && init.body) {
+      try {
+        let payload = JSON.parse(init.body);
+        const fixItem = (item) => {
+          if (item && typeof item === 'object') {
+            if (!['system', 'info', 'chapter', 'reward'].includes(item.type)) {
+              item.type = 'system';
+            }
+          }
+          return item;
+        };
+        payload = Array.isArray(payload) ? payload.map(fixItem) : fixItem(payload);
+        init.body = JSON.stringify(payload);
+      } catch (e) {}
     }
-  } catch (e) {}
-});
+    return origFetch.apply(this, arguments);
+  };
+})();
 </script>
 </body>
 </html>

@@ -4961,7 +4961,27 @@
   const LocalNotif = isCap ? window.Capacitor.Plugins.LocalNotifications : null;
   const KeepAwake = isCap ? window.Capacitor.Plugins.KeepAwake : null;
 
-  // === A. TTS NATIVE ANDROID ===
+  // === 1. PERBAIKI KEYBOARD LOGIN AGAR RESPONSIF & TIDAK DOBEL ===
+  function perbaikiInputKeyboard() {
+    document.querySelectorAll('input, textarea').forEach(el => {
+      if (el.dataset.kbFixed) return;
+      el.dataset.kbFixed = '1';
+      el.setAttribute('autocomplete', 'off');
+      el.setAttribute('autocorrect', 'off');
+      el.setAttribute('autocapitalize', 'none');
+      el.setAttribute('spellcheck', 'false');
+      if (el.placeholder && el.placeholder.toLowerCase().includes('email')) {
+        el.setAttribute('type', 'text');
+        el.setAttribute('inputmode', 'email');
+      }
+      ['keydown', 'keyup', 'keypress', 'input', 'compositionstart', 'compositionend'].forEach(evt => {
+        el.addEventListener(evt, e => e.stopPropagation(), { passive: true });
+      });
+    });
+  }
+  setInterval(perbaikiInputKeyboard, 800);
+
+  // === 2. TTS NATIVE ANDROID ANTI-DELAY (SOROTAN LANGSUNG TEPAT WAKTU TANPA TERTINGGAL) ===
   if (NativeTTS || isCap) {
     class NativeUtterance {
       constructor(text) {
@@ -4982,7 +5002,6 @@
     let currentQueue = [];
     let isSpeakingFlag = false;
     let isPausedFlag = false;
-    let boundaryTimer = null;
 
     async function processQueue() {
       if (isPausedFlag || currentQueue.length === 0) {
@@ -4992,26 +5011,13 @@
       isSpeakingFlag = true;
       const utter = currentQueue.shift();
 
+      // Langsung panggil onstart & onboundary(0) seketika sebelum suara keluar agar 0ms delay
       if (typeof utter.onstart === 'function') {
         try { utter.onstart({ utterance: utter }); } catch(e) {}
       }
-
-      const words = utter.text.split(/(\s+)/);
-      let charPos = 0;
-      let wordIdx = 0;
-      const msPerWord = Math.max(120, Math.round(280 / (utter.rate || 1.0)));
-
-      clearInterval(boundaryTimer);
-      boundaryTimer = setInterval(() => {
-        if (isPausedFlag || !isSpeakingFlag) return;
-        if (wordIdx < words.length) {
-          if (typeof utter.onboundary === 'function') {
-            try { utter.onboundary({ name: 'word', charIndex: charPos, utterance: utter }); } catch(e) {}
-          }
-          charPos += words[wordIdx].length;
-          wordIdx++;
-        }
-      }, msPerWord);
+      if (typeof utter.onboundary === 'function') {
+        try { utter.onboundary({ name: 'sentence', charIndex: 0, charLength: utter.text.length, utterance: utter }); } catch(e) {}
+      }
 
       try {
         if (NativeTTS) {
@@ -5027,7 +5033,6 @@
       } catch (err) {
         if (typeof utter.onerror === 'function') utter.onerror(err);
       } finally {
-        clearInterval(boundaryTimer);
         if (!isPausedFlag) {
           if (typeof utter.onend === 'function') {
             try { utter.onend({ utterance: utter }); } catch(e) {}
@@ -5043,8 +5048,7 @@
       get pending() { return currentQueue.length > 0; },
       getVoices() {
         return [
-          { name: 'Google Bahasa Indonesia (Native)', lang: 'id-ID', localService: true, default: true },
-          { name: 'Android TTS Indonesia Female', lang: 'id-ID', localService: true, default: false }
+          { name: 'Google Bahasa Indonesia (Native)', lang: 'id-ID', localService: true, default: true }
         ];
       },
       onvoiceschanged: null,
@@ -5056,12 +5060,10 @@
         currentQueue = [];
         isSpeakingFlag = false;
         isPausedFlag = false;
-        clearInterval(boundaryTimer);
         if (NativeTTS) NativeTTS.stop().catch(() => {});
       },
       pause() {
         isPausedFlag = true;
-        clearInterval(boundaryTimer);
         if (NativeTTS) NativeTTS.stop().catch(() => {});
       },
       resume() {
@@ -5079,124 +5081,132 @@
     }
   }
 
-  // === B. MODE FOKUS LAYAR ANTI-MATI (NATIVE KEEP-AWAKE) ===
-  let focusWakeLock = null;
-  async function layarTetapNyala() {
-    try { if (KeepAwake) await KeepAwake.keepAwake(); } catch (e) {}
+  // === 3. REAL-TIME VIEWS (+1 SETIAP DIKLIK & HAPUS 2K VIEWS PALSU) ===
+  let realViewsCache = {};
+  async function muatViewsAsli() {
     try {
-      if ('wakeLock' in navigator && !focusWakeLock) {
-        focusWakeLock = await navigator.wakeLock.request('screen');
+      const sb = window.supabaseClient || window._supabase || window.sb;
+      if (!sb || typeof sb.from !== 'function') return;
+      const { data } = await sb.from('novels').select('id, title, views');
+      if (Array.isArray(data)) {
+        data.forEach(n => {
+          realViewsCache[n.title.trim().toLowerCase()] = { id: n.id, views: Number(n.views) || 0 };
+        });
       }
     } catch (e) {}
   }
+  setInterval(muatViewsAsli, 4000);
+  setTimeout(muatViewsAsli, 1000);
 
-  async function layarNormalKembali() {
-    try { if (KeepAwake) await KeepAwake.allowSleep(); } catch (e) {}
-    try {
-      if (focusWakeLock) {
-        await focusWakeLock.release();
-        focusWakeLock = null;
+  // Ganti teks "2K Views" di kartu novel dengan angka asli dari database
+  setInterval(() => {
+    document.querySelectorAll('div, span, p, small').forEach(el => {
+      if (el.children.length === 0 && el.textContent && /\b2K\s*Views\b/i.test(el.textContent)) {
+        const card = el.closest('[class*="card"], [class*="novel"], [class*="item"]') || el.parentElement?.parentElement;
+        let realNum = 0;
+        if (card) {
+          const cardText = card.innerText.toLowerCase();
+          for (const [title, info] of Object.entries(realViewsCache)) {
+            if (cardText.includes(title)) {
+              realNum = info.views;
+              break;
+            }
+          }
+        }
+        el.textContent = el.textContent.replace(/\b2K\s*Views\b/gi, `${realNum} Views`);
       }
-    } catch (e) {}
-  }
+    });
+  }, 600);
 
-  function cekStatusModeFokus() {
-    const bodyText = document.body ? document.body.innerText : '';
-    const isFocusActive =
-      bodyText.includes('Mode Fokus: ON') ||
-      bodyText.includes('Fokus: ON') ||
-      document.body.classList.contains('focus-mode') ||
-      document.body.classList.contains('mode-fokus') ||
-      !!document.querySelector('[id*="focus" i].active, [class*="focus" i].active, [data-focus="true"]');
-
-    if (isFocusActive) layarTetapNyala();
-    else layarNormalKembali();
-  }
-
-  window.setLayarModeFokus = function(aktif) {
-    if (aktif) layarTetapNyala();
-    else layarNormalKembali();
-  };
-
-  // === C. MODE LATAR BELAKANG (TETAP JALAN SAAT KELUAR / LAYAR MATI) ===
-  let silentAudio = null;
-  function aktifkanKeepAlive() {
-    if (!silentAudio) {
-      silentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
-      silentAudio.loop = true;
-      silentAudio.volume = 0.01;
-    }
-    silentAudio.play().catch(() => {});
-    if (LocalNotif) {
-      LocalNotif.schedule({
-        notifications: [{
-          title: 'BALRETIC NOVEL • Mode Latar Belakang Aktif',
-          body: 'Audio & pembacaan tetap berjalan walau keluar aplikasi atau layar mati.',
-          id: 99901,
-          ongoing: true,
-          channelId: 'ret_novel_alerts',
-          schedule: { at: new Date(Date.now() + 100) }
-        }]
-      }).catch(() => {});
-    }
-  }
-
-  function matikanKeepAlive() {
-    if (silentAudio) silentAudio.pause();
-    if (LocalNotif) LocalNotif.cancel({ notifications: [{ id: 99901 }] }).catch(() => {});
-  }
-
-  document.addEventListener('click', (e) => {
-    const label = (e.target && (e.target.innerText || e.target.getAttribute('aria-label') || '')).toLowerCase();
-    if (label.includes('fokus') || label.includes('focus')) {
-      setTimeout(cekStatusModeFokus, 200);
-    }
-    if (label.includes('latar belakang') || label.includes('background')) {
-      setTimeout(() => {
-        const isBgOn = document.body.innerText.includes('Latar Belakang: ON') ||
-                       document.querySelector('[class*="bg-mode"].active, #bgModeBtn.active, input[type="checkbox"]:checked');
-        if (isBgOn || window.speechSynthesis?.speaking) aktifkanKeepAlive();
-        else matikanKeepAlive();
-      }, 250);
-    }
-  }, true);
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      cekStatusModeFokus();
-    } else if (window.speechSynthesis?.speaking || document.querySelector('audio:not([paused])')) {
-      aktifkanKeepAlive();
-    }
-  });
-
-  // === D. REAL-TIME VIEWS AKURAT ===
-  const countedChapters = new Set();
-  window.catatViewAsliRealtime = async function(sbClient, novelId, chapterId) {
-    const key = `${novelId}_${chapterId}`;
-    if (!novelId || countedChapters.has(key)) return;
-    countedChapters.add(key);
+  // Tambah +1 view ke Supabase setiap kali pengguna mengklik kartu novel / bab
+  document.addEventListener('click', async (e) => {
     try {
-      const { data: nData } = await sbClient.from('novels').select('views').eq('id', novelId).single();
-      if (nData && typeof nData.views === 'number') {
-        await sbClient.from('novels').update({ views: nData.views + 1 }).eq('id', novelId);
-      }
-      if (chapterId) {
-        const { data: cData } = await sbClient.from('chapters').select('views').eq('id', chapterId).single();
-        if (cData && typeof cData.views === 'number') {
-          await sbClient.from('chapters').update({ views: cData.views + 1 }).eq('id', chapterId);
+      const sb = window.supabaseClient || window._supabase || window.sb;
+      if (!sb || typeof sb.from !== 'function') return;
+      const clickedCard = e.target.closest('[class*="card"], [class*="novel"], [class*="chapter"], button');
+      if (!clickedCard) return;
+      const txt = (clickedCard.innerText || '').toLowerCase();
+      // Abaikan klik tombol Download atau Subscribe agar hanya klik baca novel yang menambah view
+      if (txt.trim() === 'download' || txt.trim() === 'subscribe') return;
+
+      for (const [title, info] of Object.entries(realViewsCache)) {
+        if (txt.includes(title)) {
+          const nextViews = info.views + 1;
+          realViewsCache[title].views = nextViews;
+          await sb.from('novels').update({ views: nextViews }).eq('id', info.id);
+          break;
         }
       }
-    } catch (e) {}
-  };
+    } catch (err) {}
+  }, true);
 
-  // === E. NOTIFIKASI LAYAR PONI ===
+  // === 4. TOMBOL TUTUP & BUKA KOLOM KOMENTAR ===
+  function pasangToggleKomentar() {
+    document.querySelectorAll('h2, h3, h4, div').forEach(header => {
+      if (header.children.length > 1 || header.dataset.commentToggleAdded) return;
+      const text = (header.textContent || '').trim();
+      if (/^komentar/i.test(text) && text.length < 30) {
+        const container = header.parentElement;
+        if (!container) return;
+        header.dataset.commentToggleAdded = '1';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Tutup Komentar';
+        btn.style.cssText = 'margin-left:10px;padding:4px 10px;font-size:11px;font-weight:700;border-radius:999px;border:1px solid #D4AF37;background:rgba(212,175,55,0.15);color:#F5C76B;cursor:pointer;';
+
+        let tertutup = false;
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          tertutup = !tertutup;
+          btn.textContent = tertutup ? 'Buka Komentar' : 'Tutup Komentar';
+          Array.from(container.children).forEach(child => {
+            if (child !== header && !child.contains(header)) {
+              child.style.display = tertutup ? 'none' : '';
+            }
+          });
+        });
+
+        header.style.display = 'flex';
+        header.style.alignItems = 'center';
+        header.style.justifyContent = 'space-between';
+        header.appendChild(btn);
+      }
+    });
+  }
+  setInterval(pasangToggleKomentar, 1200);
+
+  // === 5. NOTIFIKASI HP ANDROID ASLI (LOGO BALRETIC NOVEL + NAMA APK + ISI PESAN REALTIME) ===
+  let lastNotifId = localStorage.getItem('balretic_last_notif_id') || '';
+  async function cekNotifikasiBaruDariServer() {
+    try {
+      const sb = window.supabaseClient || window._supabase || window.sb;
+      if (!sb || typeof sb.from !== 'function') return;
+      const { data } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(1);
+      if (data && data.length > 0) {
+        const latest = data[0];
+        const nid = String(latest.id || latest.created_at);
+        if (lastNotifId && lastNotifId !== nid) {
+          const judul = latest.title || 'BALRETIC NOVEL';
+          const isi = latest.message || latest.body || latest.content || 'Ada pembaruan baru di BALRETIC NOVEL!';
+          if (window.kirimNotifPoni) {
+            window.kirimNotifPoni(`BALRETIC NOVEL • ${judul}`, isi);
+          }
+        }
+        lastNotifId = nid;
+        localStorage.setItem('balretic_last_notif_id', nid);
+      }
+    } catch (e) {}
+  }
+  setInterval(cekNotifikasiBaruDariServer, 5000);
+
   document.addEventListener('DOMContentLoaded', async () => {
     if (LocalNotif) {
       await LocalNotif.requestPermissions().catch(() => {});
       await LocalNotif.createChannel({
-        id: 'ret_novel_alerts',
-        name: 'Pemberitahuan BALRETIC NOVEL',
-        description: 'Notifikasi bab baru & kontrol latar belakang',
+        id: 'balretic_novel_channel',
+        name: 'BALRETIC NOVEL',
+        description: 'Notifikasi resmi BALRETIC NOVEL',
         importance: 5,
         visibility: 1,
         vibration: true
@@ -5207,9 +5217,13 @@
           notifications: [{
             title: judul || 'BALRETIC NOVEL',
             body: pesan || 'Ada pemberitahuan baru!',
+            largeBody: pesan || 'Ada pemberitahuan baru!',
+            summaryText: 'BALRETIC NOVEL',
+            smallIcon: 'ic_launcher',
+            largeIcon: 'ic_launcher',
             id: Math.floor(Math.random() * 90000) + 1000,
-            channelId: 'ret_novel_alerts',
-            schedule: { at: new Date(Date.now() + 200) }
+            channelId: 'balretic_novel_channel',
+            schedule: { at: new Date(Date.now() + 150) }
           }]
         });
       };
@@ -5219,6 +5233,49 @@
       window.Notification.permission = 'granted';
       window.Notification.requestPermission = async () => 'granted';
     }
+  });
+
+  // === 6. MODE FOKUS ANTI MATI LAYAR & MODE LATAR BELAKANG ===
+  let focusWakeLock = null;
+  async function layarTetapNyala() {
+    try { if (KeepAwake) await KeepAwake.keepAwake(); } catch (e) {}
+    try {
+      if ('wakeLock' in navigator && !focusWakeLock) focusWakeLock = await navigator.wakeLock.request('screen');
+    } catch (e) {}
+  }
+  async function layarNormalKembali() {
+    try { if (KeepAwake) await KeepAwake.allowSleep(); } catch (e) {}
+    try {
+      if (focusWakeLock) { await focusWakeLock.release(); focusWakeLock = null; }
+    } catch (e) {}
+  }
+  function cekStatusModeFokus() {
+    const bodyText = document.body ? document.body.innerText : '';
+    const isFocusActive = bodyText.includes('Mode Fokus: ON') || bodyText.includes('Fokus: ON') ||
+      document.body.classList.contains('focus-mode') || !!document.querySelector('[id*="focus" i].active, [class*="focus" i].active');
+    if (isFocusActive) layarTetapNyala();
+    else layarNormalKembali();
+  }
+
+  let silentAudio = null;
+  function aktifkanKeepAlive() {
+    if (!silentAudio) {
+      silentAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+      silentAudio.loop = true;
+      silentAudio.volume = 0.01;
+    }
+    silentAudio.play().catch(() => {});
+  }
+
+  document.addEventListener('click', (e) => {
+    const label = (e.target && (e.target.innerText || '')).toLowerCase();
+    if (label.includes('fokus') || label.includes('focus')) setTimeout(cekStatusModeFokus, 200);
+    if (label.includes('latar belakang') || label.includes('background')) setTimeout(aktifkanKeepAlive, 200);
+  }, true);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) cekStatusModeFokus();
+    else if (window.speechSynthesis?.speaking) aktifkanKeepAlive();
   });
 })();
 </script>

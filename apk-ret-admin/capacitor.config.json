@@ -1,0 +1,8 @@
+{
+  "appId": "com.retnovel.admin",
+  "appName": "RET NOVEL ADMIN",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

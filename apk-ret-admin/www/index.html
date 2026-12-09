@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RET NOVEL - Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --accent: #D4AF37;
+      --bg-main: #0B0B0E;
+      --bg-card: #141419;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background-color: var(--bg-main);
+      color: #F3F4F6;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .accent-text { color: var(--accent); }
+    .accent-bg { background-color: var(--accent); color: #0B0B0E; }
+    .card-surface { background-color: var(--bg-card); border: 1px solid rgba(212, 175, 55, 0.25); }
+    .field {
+      display: block;
+      width: 100%;
+      padding: 0.65rem 0.8rem;
+      border-radius: 0.75rem;
+      background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #F3F4F6;
+      font-size: 0.8rem;
+      outline: none;
+    }
+    .field:focus { border-color: var(--accent); }
+    .tag-btn {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      background: rgba(212, 175, 55, 0.1);
+      color: #F3F4F6;
+      cursor: pointer;
+    }
+    .genre-select-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(0, 0, 0, 0.45);
+      color: #D1D5DB;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .genre-select-pill.selected {
+      background: var(--accent);
+      color: #0B0B0E;
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
+    }
+    @keyframes horrorShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 3px); }
+      40% { transform: translate(6px, -3px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+    .horror-shake { animation: horrorShake 0.45s ease-in-out infinite; }
+  </style>
+</head>
+<body class="pb-16">
+
+  <!-- HEADER ADMIN -->
+  <header class="sticky top-0 z-40 px-4 py-3.5 flex items-center justify-between border-b border-white/10" style="background: rgba(11, 11, 14, 0.96);">
+    <div class="flex items-center gap-3">
+      <button id="drawerBtn" type="button" onclick="openDrawer()" aria-label="Menu Admin" class="hidden p-2 rounded-xl card-surface">
+        <i data-lucide="menu" class="w-5 h-5 accent-text"></i>
+      </button>
+      <div>
+        <h1 class="text-base font-extrabold tracking-wide accent-text leading-none">RET NOVEL ADMIN</h1>
+        <p id="headerSub" class="text-[10px] tracking-[0.2em] text-gray-400 uppercase mt-1">PANEL KONTROL</p>
+      </div>
+    </div>
+    <button id="headerLogoutBtn" type="button" onclick="adminLogout()" class="hidden px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold text-gray-200 hover:bg-white/15">Logout</button>
+  </header>
+
+  <main class="max-w-2xl mx-auto p-4 space-y-5">
+
+    <!-- LOGIN ADMIN -->
+    <section id="adminLoginView" class="card-surface rounded-2xl p-5 space-y-3 text-xs mt-4">
+      <div class="space-y-1">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Login Admin</h2>
+        <p class="text-[11px] text-gray-400">Masuk dengan akun email yang terdaftar sebagai <span class="text-white font-semibold">admin</span>.</p>
+      </div>
+
+      <div id="adminLoginErrorBox" class="hidden p-3 rounded-xl bg-red-950/60 border border-red-500/50 text-[11px] text-red-200 leading-relaxed"></div>
+
+      <form id="adminLoginForm" onsubmit="adminLogin(event)" class="space-y-2.5">
+        <input id="adminEmailInput" type="email" required placeholder="Email admin (contoh: balkistc@gmail.com)..." class="field" />
+        <input id="adminPassInput" type="password" required placeholder="Password admin..." class="field" />
+        <button id="adminLoginSubmitBtn" type="submit" class="w-full py-3 rounded-full accent-bg text-xs font-extrabold active:scale-[0.99] transition">Masuk Panel Admin</button>
+      </form>
+
+      <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] text-gray-400">
+        <span>Buka dari file lokal / offline?</span>
+        <button type="button" onclick="enterOfflineAdminFallback()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white font-bold">
+          Masuk Mode Lokal
+        </button>
+      </div>
+    </section>
+
+    <!-- KONTEN ADMIN (TERBUKA SETELAH LOGIN ADMIN) -->
+    <div id="adminMainContent" class="hidden space-y-5">
+
+    <!-- TAB 1: PUBLISH NOVEL & CHAPTER -->
+    <section id="view-publish" class="space-y-5">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="novelFormHeading" class="text-sm font-extrabold uppercase tracking-wider accent-text">Tambah Novel Baru</h2>
+          <button id="cancelEditBtn" type="button" onclick="cancelEditNovel()" class="hidden text-xs px-3 py-1 rounded-full bg-white/10 text-gray-300">Batal Edit</button>
+        </div>
+
+        <input id="novelTitleInput" type="text" placeholder="Judul Novel..." class="field" />
+
+        <!-- PILIHAN GENRE MULTI-PILIH -->
+        <div class="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-bold accent-text uppercase tracking-wider">Pilih Genre Novel (Bisa Lebih dari Satu)</label>
+            <span id="selectedGenresSummary" class="text-[11px] text-gray-400">Belum dipilih</span>
+          </div>
+          <div id="novelGenrePickerGrid" class="flex flex-wrap gap-2"></div>
+          <p class="text-[10px] text-gray-400">Klik satu atau beberapa genre di atas. Tambah daftar genre baru di menu garis tiga → <b>Genre Novel</b>.</p>
+        </div>
+
+        <!-- GAMBAR COVER NOVEL -->
+        <div class="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold accent-text uppercase tracking-wider">Gambar Cover Novel</span>
+            <button id="clearCoverBtn" type="button" onclick="clearNovelCover()" class="hidden text-[11px] text-red-400 font-semibold">Hapus Cover</button>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-24 rounded-xl bg-black/60 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+              <img id="coverPreviewImg" src="" alt="Preview Cover" class="hidden w-full h-full object-cover" />
+              <i id="coverPlaceholderIcon" data-lucide="image" class="w-6 h-6 text-gray-500"></i>
+            </div>
+
+            <div class="flex-1 space-y-2">
+              <label class="w-full py-2.5 px-3 rounded-xl accent-bg text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span id="coverFileLabel">Pilih Cover dari Galeri</span>
+                <input id="coverFileInput" type="file" accept="image/*" onchange="handleCoverUpload(event)" class="sr-only" />
+              </label>
+              <input id="novelCoverUrl" type="text" oninput="syncCoverUrlPreview()" placeholder="Atau tempel link URL gambar cover..." class="field" />
+            </div>
+          </div>
+        </div>
+
+        <textarea id="novelSynopsisInput" rows="3" placeholder="Sinopsis singkat cerita..." class="field"></textarea>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="mcNameInput" type="text" placeholder="Nama Pemeran Utama (Contoh: Rendra)" class="field" />
+          <input id="partnerNameInput" type="text" placeholder="Nama Pasangan (Kosongkan jika tidak ada)" class="field" />
+        </div>
+
+        <!-- FITUR BARU: PASTE BANYAK CHAPTER SEKALIGUS -->
+        <div class="p-3.5 rounded-xl bg-black/40 border border-dashed border-[#D4AF37]/50 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold accent-text uppercase tracking-wider">Tempel Banyak Chapter Sekaligus</span>
+            <span id="bulkChapterDetectedBadge" class="text-[11px] text-gray-400">0 chapter terdeteksi</span>
+          </div>
+          <p class="text-[10px] text-gray-400">Tempel seluruh hasil cerita AI (Chapter 1 - 30 sekaligus) lengkap dengan tag <b>[SYSTEM]</b>, <b>[MESSAGE]</b>, <b>[CALL]</b>, <b>[BANK]</b>, dan <b>[JUMPSCARE]</b>.</p>
+          <textarea id="bulkChapterRawInput" rows="4" oninput="updateBulkChapterPreview()" placeholder="Tempel semua chapter di sini (otomatis terpisah berdasarkan judul Chapter 1, Chapter 2, Bab 1, dst)..." class="field leading-relaxed"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="applyBulkChapters(false)" class="py-2 px-3 rounded-full accent-bg text-[11px] font-extrabold">+ Tambahkan Semua</button>
+            <button type="button" onclick="applyBulkChapters(true)" class="py-2 px-3 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white">Ganti Semua Chapter</button>
+          </div>
+        </div>
+
+        <!-- EDITOR CHAPTER -->
+        <div class="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold accent-text uppercase tracking-wider">Daftar Chapter Novel</span>
+            <button type="button" onclick="addChapterDraft()" class="px-3 py-1 rounded-full accent-bg text-[11px] font-bold flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Chapter Baru
+            </button>
+          </div>
+          <div id="chapterDraftsContainer" class="space-y-3"></div>
+        </div>
+
+        <button type="button" onclick="publishNovel()" class="w-full py-3 rounded-full accent-bg text-xs font-extrabold tracking-wide">
+          PUBLISH &amp; SIMPAN NOVEL
+        </button>
+      </div>
+
+      <!-- DAFTAR NOVEL TERPUBLIKASI -->
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Novel Terpublikasi</h3>
+          <span id="adminTotalNovels" class="text-xs accent-text font-bold">0 Novel</span>
+        </div>
+        <div id="adminNovelList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GENRE NOVEL -->
+    <section id="view-genres" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Kelola Genre Novel</h2>
+        <p class="text-[11px] text-gray-400">Tidak ada genre bawaan. Buat genre kustom (contoh: Sistem, Horor, Romansa, Sedih) agar muncul di pilihan novel &amp; halaman utama.</p>
+        <div class="flex gap-2">
+          <input id="newGenreInput" type="text" placeholder="Ketik nama genre baru..." class="field" />
+          <button type="button" onclick="addCustomGenre()" class="px-5 py-2.5 rounded-xl accent-bg text-xs font-extrabold shrink-0">Tambah</button>
+        </div>
+        <div id="adminGenreList" class="flex flex-wrap gap-2 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SOUND EFEK POPUP -->
+    <section id="view-sounds" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Upload Sound Efek Pop-up</h2>
+        <p class="text-[11px] text-gray-400">Pilih file audio dari perangkat untuk mengganti suara notifikasi SYSTEM, MESSAGE, CALL, BANK, dan JUMPSCARE.</p>
+        <div id="popupSoundsContainer" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MUSIK BGM PER GENRE -->
+    <section id="view-bgm" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Upload Musik BGM per Genre / Alur</h2>
+        <p class="text-[11px] text-gray-400">Musik akan otomatis mengikuti genre atau alur cerita (misalnya: Sistem, Sedih, Romansa, Horor).</p>
+        <div id="genreBgmContainer" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ASET HANTU JUMPSCARE -->
+    <section id="view-ghosts" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Kelola Hantu &amp; Gambar Jumpscare</h2>
+        <div class="grid grid-cols-1 gap-2">
+          <input id="ghostTagInput" type="text" placeholder="Tag hantu (contoh: pocong, kuntilanak, genderuwo)" class="field" />
+          <input id="ghostLabelInput" type="text" placeholder="Judul teror (contoh: Pocong Kuburan Tua)" class="field" />
+          <label class="w-full py-2.5 px-3 rounded-xl bg-black/50 border border-white/15 text-xs text-gray-200 flex items-center justify-between cursor-pointer">
+            <span id="ghostFileLabel">Pilih Foto Hantu dari Galeri...</span>
+            <i data-lucide="image" class="w-4 h-4 accent-text"></i>
+            <input id="ghostFileInput" type="file" accept="image/*" onchange="handleGhostUpload(event)" class="sr-only" />
+          </label>
+          <label class="w-full py-2.5 px-3 rounded-xl bg-black/50 border border-white/15 text-xs text-gray-200 flex items-center justify-between cursor-pointer">
+            <span id="ghostSoundLabel">Pilih Suara Jumpscare Hantu Ini (opsional)...</span>
+            <i data-lucide="volume-2" class="w-4 h-4 accent-text"></i>
+            <input id="ghostSoundInput" type="file" accept="audio/*" onchange="handleGhostSoundUpload(event)" class="sr-only" />
+          </label>
+          <button type="button" onclick="saveGhostAsset()" class="py-2.5 rounded-full accent-bg text-xs font-extrabold">Simpan Aset Hantu</button>
+        </div>
+        <div id="ghostListContainer" class="grid grid-cols-2 gap-2.5 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: KUSTOM TAHAP & XP BALRETIC -->
+    <section id="view-stages" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Kustom Tahap &amp; XP Leveling</h2>
+            <p class="text-[11px] text-gray-400 mt-0.5">Ubah nama tahap, batas minimum XP, dan warna setiap level pembaca.</p>
+          </div>
+          <button type="button" onclick="resetStagesToDefault()" class="px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold text-gray-300 shrink-0">Reset</button>
+        </div>
+        <div id="stagesEditorContainer" class="space-y-2.5"></div>
+        <button type="button" onclick="saveCustomStages()" class="w-full py-3 rounded-full accent-bg text-xs font-extrabold">
+          SIMPAN PENGATURAN TAHAP
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 7: KIRIM NOTIFIKASI & UPDATE APK -->
+    <section id="view-updates" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3 text-xs">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Notifikasi &amp; Update APK ke Pembaca</h2>
+        <p class="text-[11px] text-gray-400">Kirim pengumuman atau versi APK terbaru (contoh: dari GitHub Releases) langsung ke halaman utama pembaca.</p>
+
+        <input id="notifTitleInput" type="text" placeholder="Judul Notifikasi (contoh: Update RET NOVEL v2.0)" class="field" />
+        <textarea id="notifBodyInput" rows="3" placeholder="Isi pesan pengumuman atau catatan pembaruan..." class="field"></textarea>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="releaseVersionNameInput" type="text" placeholder="Versi APK (contoh: 2.0.0)" class="field" />
+          <input id="releaseVersionCodeInput" type="number" min="1" placeholder="Kode Versi (contoh: 2)" class="field" />
+        </div>
+        <input id="releaseApkUrlInput" type="url" placeholder="Link Download APK (https://github.com/...)" class="field" />
+
+        <button type="button" onclick="sendBroadcastAndRelease()" class="w-full py-3 rounded-full accent-bg text-xs font-extrabold">
+          KIRIM NOTIFIKASI &amp; UPDATE APK
+        </button>
+
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Riwayat Pengumuman Terkirim</h3>
+          <div id="adminNotifHistoryList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: PROMPT GENERATOR AI -->
+    <section id="view-prompt" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3 text-xs">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Prompt Generator AI (2 Mode)</h2>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="modeNewBtn" type="button" onclick="setPromptMode('new')" class="py-2.5 rounded-xl font-bold accent-bg">1. Buat Cerita Baru</button>
+          <button id="modeContBtn" type="button" onclick="setPromptMode('continue')" class="py-2.5 rounded-xl font-bold bg-white/10 text-gray-300">2. Lanjut Chapter</button>
+        </div>
+
+        <input id="aiTitleInput" type="text" placeholder="Judul Novel (atau ketik: bebas)" class="field" />
+        <input id="aiGenreInput" type="text" placeholder="Genre (atau ketik: bebas)" class="field" />
+        <input id="aiCharInput" type="text" placeholder="Karakter utama & pasangan (atau ketik: bebas)" class="field" />
+        <input id="aiRangeInput" type="text" placeholder="Rentang Chapter (contoh: Chapter 1 - 30)" class="field" />
+        <textarea id="aiPremiseInput" rows="3" placeholder="Alur cerita singkat / ringkasan chapter sebelumnya (atau ketik: bebas)" class="field"></textarea>
+
+        <button type="button" onclick="generateAiPrompt()" class="w-full py-2.5 rounded-full accent-bg font-extrabold">Generate Prompt Lengkap</button>
+
+        <div class="relative">
+          <textarea id="aiPromptOutput" rows="8" readonly class="field text-[11px] leading-relaxed"></textarea>
+          <button type="button" onclick="copyAiPrompt()" class="mt-2 w-full py-2 rounded-full bg-white/10 hover:bg-white/15 font-bold">Salin Prompt AI</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 9 (BARU): PRATINJAU FITUR READER -->
+    <section id="view-preview" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3 text-xs">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Pratinjau Fitur Reader (Uji Pop-up &amp; Suara)</h2>
+        <p class="text-[11px] text-gray-400">Uji tampilan dan audio efek pop-up (termasuk audio kustom yang sudah kamu unggah) tanpa harus keluar dari halaman Admin.</p>
+
+        <div class="space-y-2">
+          <input id="previewCustomTextInput" type="text" placeholder="Teks uji coba kustom (opsional, contoh: Rendra: Halo, hati-hati!)" class="field" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="openAdminFeaturePreview('SYSTEM')" class="py-2.5 px-3 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold">Test SYSTEM</button>
+            <button type="button" onclick="openAdminFeaturePreview('MESSAGE')" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">Test MESSAGE</button>
+            <button type="button" onclick="openAdminFeaturePreview('CALL')" class="py-2.5 px-3 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold">Test CALL</button>
+            <button type="button" onclick="openAdminFeaturePreview('BANK')" class="py-2.5 px-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">Test BANK</button>
+            <button type="button" onclick="openAdminFeaturePreview('JUMPSCARE')" class="py-2.5 px-3 rounded-xl bg-red-500/20 border border-red-500/50 text-red-200 font-bold">Test JUMPSCARE</button>
+            <button type="button" onclick="openAdminFeaturePreview('LEVELUP')" class="py-2.5 px-3 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 font-bold">Test LEVEL UP</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 10 (BARU): ATUR LEVEL & XP KUSTOM AKUN GMAIL PERMANEN -->
+    <section id="view-userxp" class="hidden space-y-4">
+      <div class="card-surface rounded-2xl p-4 space-y-3 text-xs">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Atur Level &amp; XP Kustom Akun (Gmail Permanen)</h2>
+        <p class="text-[11px] text-gray-400">Tetapkan Level &amp; jumlah XP kustom untuk akun Gmail tertentu. Perubahan disimpan permanen ke Supabase dan otomatis diterapkan saat akun tersebut login.</p>
+
+        <div class="space-y-2.5">
+          <input id="customXpGmailInput" type="email" placeholder="Email Gmail target (contoh: balkistc@gmail.com)" class="field" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="customXpLevelSelect" onchange="syncXpFromSelectedLevel()" class="field">
+              <option value="1">Level 1 (Min. 0 XP)</option>
+              <option value="2">Level 2 (Min. 250 XP)</option>
+              <option value="3">Level 3 (Min. 700 XP)</option>
+              <option value="4">Level 4 (Min. 1450 XP)</option>
+              <option value="5">Level 5 (Min. 2500 XP)</option>
+              <option value="6">Level 6 (Min. 3900 XP)</option>
+              <option value="7">Level 7 (Min. 5700 XP)</option>
+              <option value="8">Level 8 (Min. 8000 XP)</option>
+            </select>
+            <input id="customXpAmountInput" type="number" min="0" value="8000" placeholder="Jumlah XP kustom..." class="field" />
+          </div>
+          <button type="button" onclick="savePermanentUserLevelXp()" class="w-full py-3 rounded-full accent-bg text-xs font-extrabold">
+            SIMPAN LEVEL &amp; XP PERMANEN KE SUPABASE
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Daftar Akun dengan Level &amp; XP Kustom</h3>
+          <div id="customUserXpList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL PRATINJAU FITUR READER -->
+  <div id="adminPreviewModal" onclick="if(event.target===this) closeAdminPreview()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/85">
+    <div id="adminPreviewCard" class="w-full max-w-sm rounded-3xl p-5 border-2 border-[#D4AF37] bg-[#121218] shadow-2xl space-y-3">
+      <div id="adminPreviewInner"></div>
+      <button type="button" onclick="closeAdminPreview()" class="w-full py-2.5 rounded-full accent-bg text-xs font-extrabold">Tutup Pratinjau</button>
+    </div>
+  </div>
+
+  <!-- DRAWER MENU GARIS TIGA ADMIN -->
+  <div id="adminDrawer" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeDrawer()" class="absolute inset-0 bg-black/75"></div>
+    <div class="relative w-72 max-w-[82vw] h-full p-5 overflow-y-auto space-y-4 border-r border-white/10" style="background: var(--bg-card);">
+      <div class="flex items-center justify-between pb-2 border-b border-white/10">
+        <span class="font-extrabold tracking-wider accent-text text-sm">MENU ADMIN</span>
+        <button type="button" onclick="closeDrawer()" class="p-1.5 rounded-lg bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav class="space-y-1.5 text-xs font-bold">
+        <button type="button" onclick="switchAdminView('publish')" data-view="publish" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl accent-bg">
+          <i data-lucide="book-plus" class="w-4 h-4"></i> Publish &amp; Daftar Novel
+        </button>
+        <button type="button" onclick="switchAdminView('genres')" data-view="genres" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="tags" class="w-4 h-4"></i> Genre Novel
+        </button>
+        <button type="button" onclick="switchAdminView('sounds')" data-view="sounds" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="volume-2" class="w-4 h-4"></i> Sound Efek Pop-up
+        </button>
+        <button type="button" onclick="switchAdminView('bgm')" data-view="bgm" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="music" class="w-4 h-4"></i> Musik BGM per Genre
+        </button>
+        <button type="button" onclick="switchAdminView('ghosts')" data-view="ghosts" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="ghost" class="w-4 h-4"></i> Aset Hantu Jumpscare
+        </button>
+        <button type="button" onclick="switchAdminView('stages')" data-view="stages" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="award" class="w-4 h-4"></i> Tahap &amp; XP Balretic
+        </button>
+        <button type="button" onclick="switchAdminView('userxp')" data-view="userxp" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="user-cog" class="w-4 h-4"></i> Atur Level &amp; XP Gmail
+        </button>
+        <button type="button" onclick="switchAdminView('preview')" data-view="preview" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="eye" class="w-4 h-4"></i> Pratinjau Fitur Reader
+        </button>
+        <button type="button" onclick="switchAdminView('updates')" data-view="updates" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i> Notifikasi &amp; Update APK
+        </button>
+        <button type="button" onclick="switchAdminView('prompt')" data-view="prompt" class="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-gray-300 hover:bg-white/5">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Prompt Generator AI
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="adminToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full text-xs font-bold shadow-xl accent-bg"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://sruqsmtduwiyblrltari.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNydXFzbXRkdXdpeWJscmx0YXJpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQwNzYsImV4cCI6MjExMjI5MDA3Nn0.Hr_Q-6XvitfJh5pJlLaOrvqFiYIidHdhl9OByLtzQzg';
+
+    const SafeStore = (() => {
+      const mem = {};
+      return {
+        get(k) {
+          try { return window.localStorage.getItem(k); } catch (e) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }
+        },
+        set(k, v) {
+          mem[k] = String(v);
+          try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+        },
+        del(k) {
+          delete mem[k];
+          try { window.localStorage.removeItem(k); } catch (e) {}
+        }
+      };
+    })();
+
+    let sbClient = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+      }
+    } catch (e) { sbClient = null; }
+
+    let adminSession = null;
+    let offlineAdminUnlocked = false;
+    const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || ''));
+
+    const RetDB = (() => {
+      let dbp = null;
+      function open() {
+        if (!dbp) {
+          dbp = new Promise((res, rej) => {
+            try {
+              const r = indexedDB.open('ret_novel_db', 1);
+              r.onupgradeneeded = () => r.result.createObjectStore('kv');
+              r.onsuccess = () => res(r.result);
+              r.onerror = () => rej(r.error);
+            } catch (err) { rej(err); }
+          });
+        }
+        return dbp;
+      }
+      async function get(key, fallback) {
+        try {
+          const d = await open();
+          return await new Promise((res, rej) => {
+            const q = d.transaction('kv').objectStore('kv').get(key);
+            q.onsuccess = () => res(q.result === undefined ? fallback : q.result);
+            q.onerror = () => rej(q.error);
+          });
+        } catch (e) { return fallback; }
+      }
+      async function set(key, val) {
+        try {
+          const d = await open();
+          return await new Promise((res, rej) => {
+            const tx = d.transaction('kv', 'readwrite');
+            tx.objectStore('kv').put(val, key);
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => rej(tx.error);
+            tx.onabort = () => rej(tx.error);
+          });
+        } catch (e) { return false; }
+      }
+      async function migrate() {
+        if (await get('migrated_v2', false)) return;
+        try {
+          const ls = (k) => { try { const r = SafeStore.get(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
+          const novels = ls('ret_admin_novels');
+          if (novels && novels.length && (await get('novels', undefined)) === undefined) await set('novels', novels);
+          const ghosts = ls('ret_admin_ghosts');
+          if (ghosts && (await get('ghosts', undefined)) === undefined) await set('ghosts', ghosts);
+          const genres = ls('ret_custom_genres');
+          if (genres && (await get('genres', undefined)) === undefined) await set('genres', genres);
+          const bgm = ls('ret_genre_bgm_map');
+          if (bgm && (await get('genreBgm', undefined)) === undefined) {
+            const out = {};
+            for (const [k, v] of Object.entries(bgm)) {
+              if (v && v.src) {
+                try { out[k] = { name: v.name || k, blob: await (await fetch(v.src)).blob() }; } catch (e) {}
+              }
+            }
+            await set('genreBgm', out);
+          }
+          await set('migrated_v2', true);
+        } catch (e) {}
+      }
+      return { get, set, migrate };
+    })();
+
+    const DEFAULT_COVER = 'https://images.unsplash.com/photo-1614850523459-c2f4c699c52e?w=300&q=80';
+    const DEFAULT_GHOST_ASSETS = {
+      pocong: { label: 'Pocong Kuburan Tua', image: 'https://images.unsplash.com/photo-1509248961158-e54f6934749c?w=500&q=80' },
+      kuntilanak: { label: 'Kuntilanak Pohon Beringin', image: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&q=80' }
+    };
+    const POPUP_TYPES = ['SYSTEM', 'MESSAGE', 'CALL', 'BANK', 'JUMPSCARE'];
+    const DEFAULT_STAGES = [
+      { level: 1, minExp: 0, name: 'Balretic Pemula', color: '#9CA3AF', light: '#E5E7EB' },
+      { level: 2, minExp: 250, name: 'Balretic Awal', color: '#38BDF8', light: '#7DD3FC' },
+      { level: 3, minExp: 700, name: 'Balretic Menengah', color: '#10B981', light: '#6EE7B7' },
+      { level: 4, minExp: 1450, name: 'Balretic Tahap Pemurnian', color: '#A855F7', light: '#D8B4FE' },
+      { level: 5, minExp: 2500, name: 'Balretic Pemurnian Cahaya', color: '#FACC15', light: '#FEF08A' },
+      { level: 6, minExp: 3900, name: 'Balretic Awal Grandmaster', color: '#F97316', light: '#FDBA74' },
+      { level: 7, minExp: 5700, name: 'Balretic Grandmaster', color: '#EF4444', light: '#FCA5A5' },
+      { level: 8, minExp: 8000, name: 'Balretic Grandmaster Puncak', color: '#F43F5E', light: '#FDA4AF' }
+    ];
+
+    let novels = [];
+    let ghostAssets = DEFAULT_GHOST_ASSETS;
+    let popupSounds = {};
+    let genreBgmMap = {};
+    let customGenres = [];
+    let selectedNovelGenres = [];
+    let customStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
+    let customUserXpPresets = {};
+
+    let editingNovelId = null;
+    let uploadedCoverDataUrl = '';
+    let uploadedGhostImage = '';
+    let uploadedGhostSound = null;
+    let promptMode = 'new';
+    let chapterDrafts = [{ title: 'Chapter 1', text: '' }];
+    let activeAudio = null;
+
+    function parseNovelGenres(raw) {
+      if (Array.isArray(raw)) return Array.from(new Set(raw.flatMap(x => parseNovelGenres(x)).filter(Boolean)));
+      if (!raw) return [];
+      return Array.from(new Set(String(raw).split(/[,•/|]+/).map(s => s.trim()).filter(Boolean)));
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showLoginError(msg) {
+      const box = document.getElementById('adminLoginErrorBox');
+      if (!box) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    async function verifyIsAdminUser(user) {
+      if (!sbClient || !user) return false;
+      try {
+        const { data: roleRow } = await sbClient
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id)
+          .eq('role', 'admin')
+          .maybeSingle();
+        if (roleRow && roleRow.role === 'admin') return true;
+      } catch (e) {}
+
+      try {
+        const { data: profRow } = await sbClient
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profRow && profRow.role === 'admin') return true;
+      } catch (e) {}
+
+      return String(user.email || '').toLowerCase() === 'balkistc@gmail.com';
+    }
+
+    function renderAdminAuthState() {
+      const loginView = document.getElementById('adminLoginView');
+      const mainContent = document.getElementById('adminMainContent');
+      const drawerBtn = document.getElementById('drawerBtn');
+      const logoutBtn = document.getElementById('headerLogoutBtn');
+      const headerSub = document.getElementById('headerSub');
+
+      const unlocked = Boolean((adminSession && adminSession.user) || offlineAdminUnlocked);
+      if (unlocked) {
+        loginView.classList.add('hidden');
+        mainContent.classList.remove('hidden');
+        drawerBtn.classList.remove('hidden');
+        logoutBtn.classList.remove('hidden');
+        headerSub.textContent = adminSession?.user?.email
+          ? `ADMIN: ${adminSession.user.email}`
+          : 'MODE ADMIN LOKAL';
+      } else {
+        loginView.classList.remove('hidden');
+        mainContent.classList.add('hidden');
+        drawerBtn.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        headerSub.textContent = 'LOGIN ADMIN';
+      }
+    }
+
+    async function enterOfflineAdminFallback() {
+      const email = (document.getElementById('adminEmailInput')?.value || '').trim();
+      const pass = (document.getElementById('adminPassInput')?.value || '').trim();
+      if (!email || !pass) {
+        showLoginError('Isi email dan password terlebih dahulu sebelum masuk Mode Lokal.');
+        return;
+      }
+      offlineAdminUnlocked = true;
+      showLoginError('');
+      renderAdminAuthState();
+      await bootstrapAdminDashboard();
+      toast('Masuk ke Mode Admin Lokal!');
+    }
+
+    async function adminLogin(e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      showLoginError('');
+
+      const email = (document.getElementById('adminEmailInput')?.value || '').trim();
+      const password = (document.getElementById('adminPassInput')?.value || '');
+      if (!email || !password) {
+        showLoginError('Masukkan email dan password admin terlebih dahulu.');
+        return toast('Isi email dan password admin');
+      }
+
+      if (!sbClient) {
+        showLoginError('Koneksi server Supabase belum termuat (periksa internet atau gunakan Mode Lokal jika membuka file offline dari ZArchiver).');
+        return toast('Server Supabase tidak tersedia');
+      }
+
+      const btn = document.getElementById('adminLoginSubmitBtn');
+      const origText = btn ? btn.textContent : 'Masuk Panel Admin';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Memeriksa akun admin...';
+      }
+
+      try {
+        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          showLoginError(`Login gagal: ${error.message}. Pastikan email & password benar atau gunakan Mode Lokal jika membuka file offline.`);
+          return toast(`Login gagal: ${error.message}`);
+        }
+        const okAdmin = await verifyIsAdminUser(data?.user);
+        if (!okAdmin) {
+          await sbClient.auth.signOut();
+          adminSession = null;
+          renderAdminAuthState();
+          showLoginError('Akses ditolak: akun ini tidak terdaftar sebagai admin.');
+          return toast('Akses ditolak: akun ini bukan admin');
+        }
+        adminSession = data.session;
+        offlineAdminUnlocked = false;
+        document.getElementById('adminPassInput').value = '';
+        renderAdminAuthState();
+        await bootstrapAdminDashboard();
+        toast('Berhasil login sebagai Admin!');
+      } catch (err) {
+        showLoginError(`Terjadi kesalahan jaringan/browser (${err?.message || 'Error'}). Jika membuka langsung dari ZArchiver (content://), coba buka lewat browser HTTP atau tekan Masuk Mode Lokal.`);
+        toast('Gagal login admin');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    }
+
+    async function adminLogout() {
+      offlineAdminUnlocked = false;
+      if (sbClient) {
+        try { await sbClient.auth.signOut(); } catch (e) {}
+      }
+      adminSession = null;
+      renderAdminAuthState();
+      toast('Admin telah logout');
+    }
+
+    async function initAdminAuth() {
+      if (!sbClient) {
+        renderAdminAuthState();
+        return false;
+      }
+      try {
+        const { data } = await sbClient.auth.getSession();
+        if (data?.session?.user) {
+          const ok = await verifyIsAdminUser(data.session.user);
+          if (ok) {
+            adminSession = data.session;
+          } else {
+            await sbClient.auth.signOut();
+            adminSession = null;
+          }
+        }
+      } catch (e) {
+        adminSession = null;
+      }
+      renderAdminAuthState();
+      return Boolean(adminSession?.user);
+    }
+
+    async function loadAll() {
+      await RetDB.migrate();
+      let [localNovels, g, s, b, gn, st, ux] = await Promise.all([
+        RetDB.get('novels', null),
+        RetDB.get('ghosts', null),
+        RetDB.get('popupSounds', null),
+        RetDB.get('genreBgm', null),
+        RetDB.get('genres', null),
+        RetDB.get('cultivationStages', null),
+        RetDB.get('customUserXpPresets', null)
+      ]);
+
+      novels = Array.isArray(localNovels) ? localNovels : [];
+      ghostAssets = g || DEFAULT_GHOST_ASSETS;
+      popupSounds = s || {};
+      genreBgmMap = b || {};
+      customGenres = Array.isArray(gn) ? gn.filter(Boolean) : [];
+      if (Array.isArray(st) && st.length) customStages = st;
+      if (ux && typeof ux === 'object') customUserXpPresets = ux;
+
+      if (sbClient && adminSession?.user) {
+        try {
+          const { data: sbNovels } = await sbClient
+            .from('novels')
+            .select('id,title,synopsis,cover_url,status,author,created_at')
+            .order('created_at', { ascending: false });
+          const { data: sbChaps } = await sbClient
+            .from('chapters')
+            .select('id,novel_id,chapter_number,title,content')
+            .order('chapter_number', { ascending: true });
+          const { data: sbGenres } = await sbClient.from('genres').select('id,name').order('name');
+          const { data: sbNg } = await sbClient.from('novel_genres').select('novel_id,genre_id');
+
+          if (Array.isArray(sbGenres) && sbGenres.length) {
+            customGenres = Array.from(new Set([...customGenres, ...sbGenres.map(x => x.name).filter(Boolean)]));
+            await RetDB.set('genres', customGenres);
+          }
+
+          if (Array.isArray(sbNovels) && sbNovels.length) {
+            const gMap = new Map((sbGenres || []).map(x => [String(x.id), x.name]));
+            const ngByNovel = new Map();
+            (sbNg || []).forEach(row => {
+              const nm = gMap.get(String(row.genre_id));
+              if (!nm) return;
+              const arr = ngByNovel.get(row.novel_id) || [];
+              if (!arr.includes(nm)) arr.push(nm);
+              ngByNovel.set(row.novel_id, arr);
+            });
+            const chByNovel = new Map();
+            (sbChaps || []).forEach(ch => {
+              const arr = chByNovel.get(ch.novel_id) || [];
+              arr.push({
+                id: ch.id,
+                num: ch.chapter_number,
+                title: ch.title || `Chapter ${ch.chapter_number}`,
+                paragraphs: String(ch.content || '').split(/\r?\n+/).map(x => x.trim()).filter(Boolean)
+              });
+              chByNovel.set(ch.novel_id, arr);
+            });
+
+            novels = sbNovels.map(r => {
+              const gList = ngByNovel.get(r.id) || [];
+              const localMatch = novels.find(ln => ln.id === r.id);
+              const chList = (chByNovel.get(r.id) || []).sort((a, b) => (a.num || 0) - (b.num || 0));
+              return {
+                id: r.id,
+                title: r.title,
+                genres: gList.length ? gList : (localMatch?.genres || []),
+                genre: gList[0] || localMatch?.genre || '',
+                subGenre: (gList.length ? gList : (localMatch?.genres || [])).join(' • '),
+                cover: r.cover_url || localMatch?.cover || DEFAULT_COVER,
+                views: localMatch?.views || 1500,
+                isNew: true,
+                synopsis: r.synopsis || '',
+                mcDefault: localMatch?.mcDefault || '',
+                partnerDefault: localMatch?.partnerDefault || '',
+                characters: localMatch?.characters || [],
+                chapters: chList.length ? chList : (localMatch?.chapters || [{ num: 1, title: 'Chapter 1', paragraphs: [''] }])
+              };
+            });
+            await RetDB.set('novels', novels);
+          }
+
+          const { data: cfgRows } = await sbClient
+            .from('app_settings')
+            .select('key,value')
+            .in('key', ['cultivation_stages', 'custom_user_xp_presets']);
+          if (Array.isArray(cfgRows)) {
+            for (const row of cfgRows) {
+              if (row.key === 'cultivation_stages' && Array.isArray(row.value) && row.value.length) {
+                customStages = row.value;
+                await RetDB.set('cultivationStages', customStages);
+              }
+              if (row.key === 'custom_user_xp_presets' && row.value && typeof row.value === 'object') {
+                customUserXpPresets = row.value;
+                await RetDB.set('customUserXpPresets', customUserXpPresets);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    function openDrawer() { document.getElementById('adminDrawer').classList.remove('hidden'); }
+    function closeDrawer() { document.getElementById('adminDrawer').classList.add('hidden'); }
+
+    function switchAdminView(view) {
+      ['publish', 'genres', 'sounds', 'bgm', 'ghosts', 'stages', 'userxp', 'preview', 'updates', 'prompt'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== view);
+      });
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.view === view;
+        btn.className = `nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl ${active ? 'accent-bg' : 'text-gray-300 hover:bg-white/5'}`;
+      });
+      if (view === 'genres') renderCustomGenres();
+      if (view === 'sounds') renderPopupSounds();
+      if (view === 'bgm') renderGenreBgmList();
+      if (view === 'ghosts') renderGhostList();
+      if (view === 'stages') renderStagesEditor();
+      if (view === 'userxp') renderCustomUserXpList();
+      if (view === 'updates') loadAdminNotifHistory();
+      closeDrawer();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // =========================================================================
+    // FITUR BARU 1: TEMPEL BANYAK CHAPTER SEKALIGUS (BULK PASTE)
+    // =========================================================================
+    function splitBulkChaptersFromText(rawText) {
+      const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+      if (!text) return [];
+      const headerRegex = /^(?:[-=#*\s]*)(?:chapter|bab)\s*(\d+)\s*(?:[:.\-–—]\s*(.*))?$/gim;
+      const matches = [...text.matchAll(headerRegex)];
+
+      if (!matches.length) {
+        return text.split(/\n\s*(?:={3,}|-{3,})\s*\n/).map((block, i) => ({
+          title: `Chapter ${i + 1}`,
+          text: block.trim()
+        })).filter(x => x.text);
+      }
+
+      const result = [];
+      for (let i = 0; i < matches.length; i++) {
+        const cur = matches[i];
+        const nxt = matches[i + 1];
+        const subTitle = (cur[2] || '').replace(/[-=#*\s]+$/g, '').trim();
+        const title = subTitle ? `Chapter ${cur[1]}: ${subTitle}` : `Chapter ${cur[1]}`;
+        const body = text.slice(cur.index + cur[0].length, nxt ? nxt.index : text.length).trim();
+        if (body) result.push({ title, text: body });
+      }
+      return result;
+    }
+
+    function updateBulkChapterPreview() {
+      const raw = document.getElementById('bulkChapterRawInput')?.value || '';
+      const parsed = splitBulkChaptersFromText(raw);
+      const badge = document.getElementById('bulkChapterDetectedBadge');
+      if (badge) badge.textContent = `${parsed.length} chapter terdeteksi`;
+    }
+
+    function applyBulkChapters(replaceExisting) {
+      const inp = document.getElementById('bulkChapterRawInput');
+      const parsed = splitBulkChaptersFromText(inp?.value || '');
+      if (!parsed.length) return toast('Tempel teks cerita yang memiliki judul Chapter / Bab terlebih dahulu');
+
+      if (replaceExisting) {
+        chapterDrafts = parsed;
+      } else {
+        const hasOnlyEmptyFirst = chapterDrafts.length === 1 && !String(chapterDrafts[0].text || '').trim();
+        if (hasOnlyEmptyFirst) chapterDrafts = parsed;
+        else chapterDrafts = [...chapterDrafts, ...parsed];
+      }
+
+      if (inp) inp.value = '';
+      updateBulkChapterPreview();
+      renderChapterDrafts();
+      toast(`${parsed.length} chapter berhasil dimasukkan sekaligus!`);
+    }
+
+    function renderGenrePicker() {
+      const grid = document.getElementById('novelGenrePickerGrid');
+      const summary = document.getElementById('selectedGenresSummary');
+      if (!grid) return;
+
+      summary.textContent = selectedNovelGenres.length
+        ? selectedNovelGenres.join(' • ')
+        : 'Belum dipilih';
+
+      if (!customGenres.length) {
+        grid.innerHTML = `<p class="text-[11px] text-gray-400">Belum ada genre. Buat dulu di menu <b>Genre Novel</b>.</p>`;
+        return;
+      }
+
+      grid.innerHTML = customGenres.map(g => {
+        const isSel = selectedNovelGenres.some(x => x.toLowerCase() === g.toLowerCase());
+        return `<button type="button" onclick="toggleNovelGenrePick('${esc(g)}')" class="genre-select-pill ${isSel ? 'selected' : ''}">${isSel ? '✓ ' : ''}${esc(g)}</button>`;
+      }).join('');
+    }
+
+    function toggleNovelGenrePick(genreName) {
+      const idx = selectedNovelGenres.findIndex(x => x.toLowerCase() === genreName.toLowerCase());
+      if (idx >= 0) {
+        selectedNovelGenres.splice(idx, 1);
+      } else {
+        selectedNovelGenres.push(genreName);
+      }
+      renderGenrePicker();
+    }
+
+    async function addCustomGenre() {
+      const inp = document.getElementById('newGenreInput');
+      const val = inp.value.trim();
+      if (!val) return toast('Ketik nama genre terlebih dahulu');
+      if (customGenres.some(g => g.toLowerCase() === val.toLowerCase())) {
+        return toast('Genre tersebut sudah ada');
+      }
+      customGenres.push(val);
+      await RetDB.set('genres', customGenres);
+
+      if (sbClient && adminSession?.user) {
+        try {
+          await sbClient.from('genres').upsert({ name: val }, { onConflict: 'name' });
+        } catch (e) {}
+      }
+
+      inp.value = '';
+      renderCustomGenres();
+      renderGenrePicker();
+      renderGenreBgmList();
+      toast(`Genre "${val}" ditambahkan!`);
+    }
+
+    async function deleteCustomGenre(idx) {
+      const removed = customGenres[idx];
+      customGenres.splice(idx, 1);
+      selectedNovelGenres = selectedNovelGenres.filter(g => g.toLowerCase() !== String(removed || '').toLowerCase());
+      await RetDB.set('genres', customGenres);
+
+      if (sbClient && adminSession?.user && removed) {
+        try {
+          await sbClient.from('genres').delete().eq('name', removed);
+        } catch (e) {}
+      }
+
+      renderCustomGenres();
+      renderGenrePicker();
+      renderGenreBgmList();
+      toast('Genre dihapus');
+    }
+
+    function renderCustomGenres() {
+      const box = document.getElementById('adminGenreList');
+      if (!customGenres.length) {
+        box.innerHTML = `<p class="text-xs text-gray-400">Belum ada genre tersimpan.</p>`;
+        return;
+      }
+      box.innerHTML = customGenres.map((g, i) => `
+        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 border border-white/15 text-xs font-bold text-white">
+          <span>${esc(g)}</span>
+          <button type="button" onclick="deleteCustomGenre(${i})" class="text-red-400 hover:text-red-300 font-extrabold">×</button>
+        </span>
+      `).join('');
+    }
+
+    function resizeImageToDataURL(file, maxW) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const s = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * s));
+          c.height = Math.max(1, Math.round(img.height * s));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('gagal')); };
+        img.src = url;
+      });
+    }
+
+    function handleCoverUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('coverFileLabel').textContent = file.name;
+      resizeImageToDataURL(file, 450).then((dataUrl) => {
+        uploadedCoverDataUrl = dataUrl;
+        document.getElementById('novelCoverUrl').value = '';
+        updateCoverPreview(uploadedCoverDataUrl);
+        toast('Gambar cover berhasil dipilih!');
+      }).catch(() => toast('Cover gagal dibaca, coba gambar lain.'));
+    }
+
+    function syncCoverUrlPreview() {
+      const urlVal = document.getElementById('novelCoverUrl').value.trim();
+      if (urlVal) {
+        uploadedCoverDataUrl = '';
+        document.getElementById('coverFileLabel').textContent = 'Pilih Cover dari Galeri';
+        updateCoverPreview(urlVal);
+      } else if (!uploadedCoverDataUrl) {
+        updateCoverPreview('');
+      }
+    }
+
+    function updateCoverPreview(src) {
+      const img = document.getElementById('coverPreviewImg');
+      const icon = document.getElementById('coverPlaceholderIcon');
+      const clearBtn = document.getElementById('clearCoverBtn');
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        icon.classList.add('hidden');
+        clearBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        icon.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function clearNovelCover() {
+      uploadedCoverDataUrl = '';
+      document.getElementById('novelCoverUrl').value = '';
+      document.getElementById('coverFileLabel').textContent = 'Pilih Cover dari Galeri';
+      updateCoverPreview('');
+    }
+
+    function addChapterDraft() {
+      chapterDrafts.push({ title: `Chapter ${chapterDrafts.length + 1}`, text: '' });
+      renderChapterDrafts();
+    }
+
+    function removeChapterDraft(idx) {
+      if (chapterDrafts.length <= 1) return toast('Minimal harus ada 1 chapter');
+      chapterDrafts.splice(idx, 1);
+      renderChapterDrafts();
+    }
+
+    function insertTagAtCursor(idx, tagText) {
+      const ta = document.getElementById(`chapText_${idx}`);
+      if (!ta) return;
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      ta.value = ta.value.substring(0, start) + tagText + ta.value.substring(end);
+      chapterDrafts[idx].text = ta.value;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + tagText.length;
+    }
+
+    function renderChapterDrafts() {
+      const box = document.getElementById('chapterDraftsContainer');
+      const ghostTags = Object.keys(ghostAssets);
+      const firstGhost = ghostTags[0] || 'pocong';
+
+      box.innerHTML = chapterDrafts.map((ch, idx) => `
+        <div class="p-3 rounded-xl bg-black/50 border border-white/10 space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${esc(ch.title)}" oninput="chapterDrafts[${idx}].title=this.value" class="field font-bold" />
+            <button type="button" onclick="removeChapterDraft(${idx})" class="p-2 rounded-lg bg-red-500/20 text-red-400">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="insertTagAtCursor(${idx}, '[SYSTEM: Level meningkat!]')" class="tag-btn">+ System</button>
+            <button type="button" onclick="insertTagAtCursor(${idx}, '[MESSAGE: Pengirim: Pesan masuk!]')" class="tag-btn">+ Message</button>
+            <button type="button" onclick="insertTagAtCursor(${idx}, '[CALL: Penelepon: Halo, hati-hati!]')" class="tag-btn">+ Call</button>
+            <button type="button" onclick="insertTagAtCursor(${idx}, '[BANK: Dana masuk Rp 50.000.000]')" class="tag-btn">+ Bank</button>
+            <button type="button" onclick="insertTagAtCursor(${idx}, '[JUMPSCARE: #${firstGhost} | Teror muncul di depan mata!]')" class="tag-btn">+ Jumpscare</button>
+          </div>
+
+          <textarea id="chapText_${idx}" rows="4" oninput="chapterDrafts[${idx}].text=this.value" placeholder="Tulis isi chapter di sini..." class="field leading-relaxed">${esc(ch.text)}</textarea>
+        </div>
+      `).join('');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function syncNovelToSupabase(novelObj) {
+      if (!sbClient || !adminSession?.user) return novelObj;
+      try {
+        const payload = {
+          title: novelObj.title,
+          synopsis: novelObj.synopsis,
+          cover_url: novelObj.cover,
+          status: 'ongoing',
+          author: adminSession.user.email || 'Admin',
+          is_published: true
+        };
+        if (isUuid(novelObj.id)) {
+          payload.id = novelObj.id;
+        }
+        const { data: upNovel, error: upErr } = await sbClient
+          .from('novels')
+          .upsert(payload, { onConflict: 'id' })
+          .select('id')
+          .single();
+
+        if (upErr || !upNovel?.id) return novelObj;
+        novelObj.id = upNovel.id;
+
+        const gNames = parseNovelGenres(novelObj.genres);
+        if (gNames.length) {
+          await sbClient.from('genres').upsert(gNames.map(name => ({ name })), { onConflict: 'name' });
+          const { data: gRows } = await sbClient.from('genres').select('id,name').in('name', gNames);
+          await sbClient.from('novel_genres').delete().eq('novel_id', novelObj.id);
+          if (Array.isArray(gRows) && gRows.length) {
+            await sbClient.from('novel_genres').insert(
+              gRows.map(gr => ({ novel_id: novelObj.id, genre_id: gr.id }))
+            );
+          }
+        }
+
+        await sbClient.from('chapters').delete().eq('novel_id', novelObj.id);
+        const chapPayloads = (novelObj.chapters || []).map((c, idx) => ({
+          novel_id: novelObj.id,
+          chapter_number: idx + 1,
+          title: c.title || `Chapter ${idx + 1}`,
+          content: Array.isArray(c.paragraphs) ? c.paragraphs.join('\n\n') : String(c.text || ''),
+          is_published: true
+        }));
+        if (chapPayloads.length) {
+          await sbClient.from('chapters').insert(chapPayloads);
+        }
+      } catch (e) {}
+      return novelObj;
+    }
+
+    async function publishNovel() {
+      const title = document.getElementById('novelTitleInput').value.trim();
+      if (!title) return toast('Judul novel wajib diisi!');
+      if (!selectedNovelGenres.length) return toast('Pilih minimal 1 genre untuk novel ini!');
+
+      const coverUrlVal = document.getElementById('novelCoverUrl').value.trim();
+      const finalCover = uploadedCoverDataUrl || coverUrlVal || DEFAULT_COVER;
+      const synopsis = document.getElementById('novelSynopsisInput').value.trim() || 'Kisah baru penuh kejutan.';
+      const mcDefault = document.getElementById('mcNameInput').value.trim();
+      const partnerDefault = document.getElementById('partnerNameInput').value.trim();
+
+      const chapters = chapterDrafts.map((c, i) => ({
+        num: i + 1,
+        title: c.title.trim() || `Chapter ${i + 1}`,
+        paragraphs: c.text.split(/\n+/).map(p => p.trim()).filter(Boolean)
+      }));
+
+      if (chapters.some(c => c.paragraphs.length === 0)) {
+        return toast('Semua chapter wajib memiliki isi cerita!');
+      }
+
+      const characters = [];
+      if (mcDefault) characters.push({ role: 'main', name: mcDefault });
+      if (partnerDefault) characters.push({ role: 'partner', name: partnerDefault });
+
+      const cleanGenres = [...selectedNovelGenres];
+      let savedNovel = {
+        id: editingNovelId || ('nv-' + Date.now()),
+        title,
+        genres: cleanGenres,
+        genre: cleanGenres[0] || '',
+        subGenre: cleanGenres.join(' • '),
+        cover: finalCover,
+        views: 1500,
+        isNew: true,
+        synopsis,
+        mcDefault,
+        partnerDefault,
+        characters,
+        chapters
+      };
+
+      savedNovel = await syncNovelToSupabase(savedNovel);
+
+      if (editingNovelId) {
+        const idx = novels.findIndex(n => n.id === editingNovelId);
+        if (idx >= 0) {
+          savedNovel.views = novels[idx].views || 1500;
+          novels[idx] = savedNovel;
+        }
+        toast('Novel berhasil diperbarui & dipublish!');
+      } else {
+        novels.unshift(savedNovel);
+        toast('Novel baru berhasil dipublish!');
+      }
+
+      await RetDB.set('novels', novels);
+      cancelEditNovel();
+      renderAdminNovelList();
+    }
+
+    function editNovel(id) {
+      const n = novels.find(x => x.id === id);
+      if (!n) return;
+      editingNovelId = id;
+      document.getElementById('novelFormHeading').textContent = 'Edit Novel';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+      document.getElementById('novelTitleInput').value = n.title;
+      selectedNovelGenres = parseNovelGenres(n.genres || n.genre);
+      customGenres = Array.from(new Set([...customGenres, ...selectedNovelGenres]));
+      renderGenrePicker();
+
+      document.getElementById('novelSynopsisInput').value = n.synopsis;
+      document.getElementById('mcNameInput').value = n.mcDefault || '';
+      document.getElementById('partnerNameInput').value = n.partnerDefault || '';
+
+      if (n.cover && n.cover.startsWith('data:image')) {
+        uploadedCoverDataUrl = n.cover;
+        document.getElementById('novelCoverUrl').value = '';
+        document.getElementById('coverFileLabel').textContent = 'Cover dari Galeri (Tersimpan)';
+        updateCoverPreview(uploadedCoverDataUrl);
+      } else {
+        uploadedCoverDataUrl = '';
+        document.getElementById('novelCoverUrl').value = n.cover || '';
+        document.getElementById('coverFileLabel').textContent = 'Pilih Cover dari Galeri';
+        updateCoverPreview(n.cover || '');
+      }
+
+      chapterDrafts = n.chapters.map(c => ({ title: c.title, text: (c.paragraphs || []).join('\n\n') }));
+      renderChapterDrafts();
+      switchAdminView('publish');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEditNovel() {
+      editingNovelId = null;
+      document.getElementById('novelFormHeading').textContent = 'Tambah Novel Baru';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('novelTitleInput').value = '';
+      selectedNovelGenres = [];
+      renderGenrePicker();
+      document.getElementById('novelSynopsisInput').value = '';
+      document.getElementById('mcNameInput').value = '';
+      document.getElementById('partnerNameInput').value = '';
+      clearNovelCover();
+      chapterDrafts = [{ title: 'Chapter 1', text: '' }];
+      renderChapterDrafts();
+    }
+
+    async function deleteNovel(id) {
+      novels = novels.filter(n => n.id !== id);
+      await RetDB.set('novels', novels);
+      if (sbClient && adminSession?.user && isUuid(id)) {
+        try {
+          await sbClient.from('novels').delete().eq('id', id);
+        } catch (e) {}
+      }
+      renderAdminNovelList();
+      toast('Novel dihapus');
+    }
+
+    function renderAdminNovelList() {
+      document.getElementById('adminTotalNovels').textContent = `${novels.length} Novel`;
+      const listEl = document.getElementById('adminNovelList');
+      if (!novels.length) {
+        listEl.innerHTML = `<p class="text-xs text-gray-400">Belum ada novel yang dipublish.</p>`;
+        return;
+      }
+      listEl.innerHTML = novels.map(n => {
+        const gLabel = parseNovelGenres(n.genres || n.genre).join(' • ') || 'Tanpa Genre';
+        return `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2.5">
+            <img src="${esc(n.cover || DEFAULT_COVER)}" alt="${esc(n.title)}" class="w-11 h-16 rounded-lg object-cover border border-white/15 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-extrabold text-white truncate">${esc(n.title)}</p>
+              <p class="text-[11px] accent-text truncate">${esc(gLabel)}</p>
+              <p class="text-[10px] text-gray-400">${n.chapters.length} Chapter</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editNovel('${n.id}')" class="px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Edit</button>
+              <button type="button" onclick="deleteNovel('${n.id}')" class="px-3 py-1.5 rounded-full bg-red-500/20 text-red-400 text-[11px] font-bold">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function stopPreview() {
+      if (activeAudio) {
+        activeAudio.pause();
+        URL.revokeObjectURL(activeAudio.src);
+        activeAudio = null;
+      }
+    }
+
+    function playBlob(blob) {
+      stopPreview();
+      const url = URL.createObjectURL(blob);
+      activeAudio = new Audio(url);
+      activeAudio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; };
+      activeAudio.play().catch(() => toast('Audio tidak bisa diputar'));
+    }
+
+    function renderPopupSounds() {
+      const box = document.getElementById('popupSoundsContainer');
+      box.innerHTML = POPUP_TYPES.map(type => {
+        const saved = popupSounds[type];
+        return `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold accent-text">${type}</p>
+              <p class="text-[11px] text-gray-300 truncate">${saved ? esc(saved.name) : 'Suara bawaan sistem'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <label class="px-3 py-1.5 rounded-full accent-bg text-[11px] font-bold cursor-pointer">
+                Pilih Audio
+                <input type="file" accept="audio/*" onchange="uploadPopupSound(event, '${type}')" class="sr-only" />
+              </label>
+              ${saved ? `<button type="button" onclick="previewPopupSound('${type}')" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Tes</button>` : ''}
+              ${saved ? `<button type="button" onclick="deletePopupSound('${type}')" class="px-2.5 py-1.5 rounded-full bg-red-500/20 text-red-400 text-[11px] font-bold">Hapus</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function uploadPopupSound(e, type) {
+      const file = e.target.files[0];
+      if (!file) return;
+      popupSounds[type] = { name: file.name, blob: file };
+      await RetDB.set('popupSounds', popupSounds);
+      renderPopupSounds();
+      toast(`Sound ${type} disimpan!`);
+    }
+
+    function previewPopupSound(type) {
+      if (popupSounds[type]?.blob) playBlob(popupSounds[type].blob);
+    }
+
+    async function deletePopupSound(type) {
+      delete popupSounds[type];
+      await RetDB.set('popupSounds', popupSounds);
+      renderPopupSounds();
+      toast(`Sound ${type} dikembalikan ke bawaan`);
+    }
+
+    function renderGenreBgmList() {
+      const box = document.getElementById('genreBgmContainer');
+      const allGenres = Array.from(new Set([...customGenres, ...novels.flatMap(n => parseNovelGenres(n.genres || n.genre))]));
+      if (!allGenres.length) {
+        box.innerHTML = `<p class="text-xs text-gray-400">Belum ada genre. Buat genre dulu di menu <b>Genre Novel</b> agar bisa mengatur musik BGM per genre.</p>`;
+        return;
+      }
+      box.innerHTML = allGenres.map(genre => {
+        const key = genre.toLowerCase();
+        const saved = genreBgmMap[key];
+        return `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-white">${esc(genre)}</p>
+              <p class="text-[11px] text-gray-400 truncate">${saved ? esc(saved.name) : 'Musik ambient otomatis'}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <label class="px-3 py-1.5 rounded-full accent-bg text-[11px] font-bold cursor-pointer">
+                Upload Lagu
+                <input type="file" accept="audio/*" onchange="uploadGenreBgm(event, '${esc(key)}')" class="sr-only" />
+              </label>
+              ${saved ? `<button type="button" onclick="previewGenreBgm('${esc(key)}')" class="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold">Tes</button>` : ''}
+              ${saved ? `<button type="button" onclick="deleteGenreBgm('${esc(key)}')" class="px-2.5 py-1.5 rounded-full bg-red-500/20 text-red-400 text-[11px] font-bold">Hapus</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function uploadGenreBgm(e, genreKey) {
+      const file = e.target.files[0];
+      if (!file) return;
+      genreBgmMap[genreKey] = { name: file.name, blob: file };
+      await RetDB.set('genreBgm', genreBgmMap);
+      renderGenreBgmList();
+      toast(`BGM genre ${genreKey} disimpan!`);
+    }
+
+    function previewGenreBgm(genreKey) {
+      if (genreBgmMap[genreKey]?.blob) playBlob(genreBgmMap[genreKey].blob);
+    }
+
+    async function deleteGenreBgm(genreKey) {
+      delete genreBgmMap[genreKey];
+      await RetDB.set('genreBgm', genreBgmMap);
+      renderGenreBgmList();
+      toast('BGM genre dihapus');
+    }
+
+    function handleGhostUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('ghostFileLabel').textContent = file.name;
+      resizeImageToDataURL(file, 720).then((dataUrl) => {
+        uploadedGhostImage = dataUrl;
+        toast('Foto hantu dipilih!');
+      }).catch(() => toast('Foto hantu gagal dibaca, coba gambar lain.'));
+    }
+
+    function handleGhostSoundUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('ghostSoundLabel').textContent = file.name;
+      uploadedGhostSound = { name: file.name, blob: file };
+      toast('Suara jumpscare hantu dipilih!');
+    }
+
+    async function saveGhostAsset() {
+      const tag = document.getElementById('ghostTagInput').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const label = document.getElementById('ghostLabelInput').value.trim();
+      if (!tag || !label) return toast('Isi tag dan judul teror hantu');
+      const prev = ghostAssets[tag] || {};
+      ghostAssets[tag] = {
+        label,
+        image: uploadedGhostImage || prev.image || DEFAULT_GHOST_ASSETS.pocong.image,
+        sound: uploadedGhostSound || prev.sound || null
+      };
+      await RetDB.set('ghosts', ghostAssets);
+      document.getElementById('ghostTagInput').value = '';
+      document.getElementById('ghostLabelInput').value = '';
+      document.getElementById('ghostFileLabel').textContent = 'Pilih Foto Hantu dari Galeri...';
+      document.getElementById('ghostSoundLabel').textContent = 'Pilih Suara Jumpscare Hantu Ini (opsional)...';
+      uploadedGhostImage = '';
+      uploadedGhostSound = null;
+      renderGhostList();
+      renderChapterDrafts();
+      toast(`Hantu #${tag} disimpan!`);
+    }
+
+    async function deleteGhost(tag) {
+      delete ghostAssets[tag];
+      await RetDB.set('ghosts', ghostAssets);
+      renderGhostList();
+    }
+
+    function renderGhostList() {
+      const box = document.getElementById('ghostListContainer');
+      box.innerHTML = Object.entries(ghostAssets).map(([tag, g]) => `
+        <div class="p-2.5 rounded-xl bg-black/50 border border-white/10 space-y-1.5">
+          <img src="${g.image}" class="w-full h-24 object-cover rounded-lg" />
+          <p class="text-xs font-bold accent-text">#${esc(tag)}</p>
+          <p class="text-[11px] text-gray-300 truncate">${esc(g.label)}</p>
+          <p class="text-[10px] text-gray-400 truncate">${g.sound ? 'Audio: ' + esc(g.sound.name) : 'Audio: bawaan JUMPSCARE'}</p>
+          <button type="button" onclick="deleteGhost('${tag}')" class="w-full py-1 rounded bg-red-500/20 text-red-400 text-[10px] font-bold">Hapus</button>
+        </div>
+      `).join('');
+    }
+
+    function renderStagesEditor() {
+      const box = document.getElementById('stagesEditorContainer');
+      if (!box) return;
+      box.innerHTML = customStages.map((st, idx) => `
+        <div class="p-3 rounded-xl bg-black/45 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold" style="color:${st.color}">Level ${idx + 1}</span>
+            <label class="flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer">
+              <span>Warna</span>
+              <input type="color" value="${st.color}" oninput="updateStageField(${idx}, 'color', this.value)" class="w-7 h-5 rounded border border-white/20 bg-transparent" />
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" value="${esc(st.name)}" oninput="updateStageField(${idx}, 'name', this.value)" placeholder="Nama tahap..." class="field col-span-2 font-bold" />
+            <input type="number" min="0" value="${Number(st.minExp) || 0}" ${idx === 0 ? 'readonly' : ''} oninput="updateStageField(${idx}, 'minExp', Number(this.value))" placeholder="Min XP" class="field" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStageField(idx, field, val) {
+      if (!customStages[idx]) return;
+      customStages[idx][field] = val;
+      if (field === 'color') {
+        customStages[idx].light = val;
+        renderStagesEditor();
+      }
+    }
+
+    async function saveCustomStages() {
+      const sanitized = customStages.map((st, idx) => ({
+        level: idx + 1,
+        minExp: idx === 0 ? 0 : Math.max(0, Number(st.minExp) || 0),
+        name: String(st.name || `Tahap ${idx + 1}`).trim() || `Tahap ${idx + 1}`,
+        color: st.color || '#D4AF37',
+        light: st.light || st.color || '#F5C76B'
+      }));
+      customStages = sanitized;
+      await RetDB.set('cultivationStages', sanitized);
+
+      if (sbClient && adminSession?.user) {
+        try {
+          await sbClient.from('app_settings').upsert({
+            key: 'cultivation_stages',
+            value: sanitized,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+        } catch (e) {}
+      }
+      toast('Pengaturan tahap & XP disimpan!');
+    }
+
+    async function resetStagesToDefault() {
+      customStages = JSON.parse(JSON.stringify(DEFAULT_STAGES));
+      await saveCustomStages();
+      renderStagesEditor();
+    }
+
+    // =========================================================================
+    // FITUR BARU 2: PRATINJAU FITUR READER
+    // =========================================================================
+    function openAdminFeaturePreview(type) {
+      const customText = (document.getElementById('previewCustomTextInput')?.value || '').trim();
+      const inner = document.getElementById('adminPreviewInner');
+      const card = document.getElementById('adminPreviewCard');
+      card.className = 'w-full max-w-sm rounded-3xl p-5 border-2 border-[#D4AF37] bg-[#121218] shadow-2xl space-y-3';
+
+      if (popupSounds[type]?.blob) {
+        playBlob(popupSounds[type].blob);
+      }
+
+      if (type === 'SYSTEM') {
+        inner.innerHTML = `
+          <p class="text-[10px] font-extrabold tracking-widest text-sky-400">INFINITE SYSTEM</p>
+          <h3 class="text-base font-extrabold text-white mt-1">Pemberitahuan Sistem</h3>
+          <p class="text-xs text-gray-200 mt-1.5 leading-relaxed">${esc(customText || 'Level meningkat! Status pemulihan & kekayaan aktif.')}</p>
+        `;
+      } else if (type === 'MESSAGE') {
+        inner.innerHTML = `
+          <p class="text-[10px] font-extrabold tracking-widest text-emerald-400">PESAN MASUK</p>
+          <div class="p-3 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-100 mt-2">
+            ${esc(customText || 'Clarissa: Kamu di mana sekarang? Aku ingin bicara sebentar.')}
+          </div>
+        `;
+      } else if (type === 'CALL') {
+        inner.innerHTML = `
+          <div class="text-center space-y-2 py-2">
+            <p class="text-[10px] tracking-widest text-gray-400">PANGGILAN MASUK</p>
+            <p class="text-lg font-extrabold text-white">Asisten Pribadi</p>
+            <p class="text-xs text-gray-300">${esc(customText || '"Tuan muda, seluruh aset perusahaan sudah resmi dialihkan."')}</p>
+          </div>
+        `;
+      } else if (type === 'BANK') {
+        inner.innerHTML = `
+          <p class="text-[10px] font-extrabold tracking-widest text-emerald-400">MOBILE BANKING</p>
+          <div class="p-3 rounded-2xl bg-emerald-950/50 border border-emerald-400/40 mt-2">
+            <p class="text-[10px] text-gray-300">DANA MASUK</p>
+            <p class="text-xl font-black text-emerald-300 mt-1">${esc(customText || '+ Rp 50.000.000.000')}</p>
+            <p class="text-[11px] text-emerald-200 mt-1">Status: <b>BERHASIL</b></p>
+          </div>
+        `;
+      } else if (type === 'JUMPSCARE') {
+        const firstGhostKey = Object.keys(ghostAssets)[0] || 'pocong';
+        const ghost = ghostAssets[firstGhostKey] || DEFAULT_GHOST_ASSETS.pocong;
+        if (ghost.sound?.blob) playBlob(ghost.sound.blob);
+        card.classList.add('horror-shake');
+        inner.innerHTML = `
+          <img src="${esc(ghost.image)}" class="w-full max-h-56 object-cover rounded-xl border border-red-500/60" />
+          <h3 class="text-base font-extrabold text-red-400 mt-2">${esc(ghost.label)}</h3>
+          <p class="text-xs text-red-200 mt-1">${esc(customText || 'Teror muncul tepat di depan mata!')}</p>
+        `;
+      } else if (type === 'LEVELUP') {
+        const st = customStages[customStages.length - 1] || DEFAULT_STAGES[7];
+        inner.innerHTML = `
+          <div class="text-center space-y-1.5 py-2">
+            <p class="text-[10px] font-extrabold tracking-widest accent-text">BALRETIC LEVEL UP</p>
+            <p class="text-xl font-black" style="color:${st.color}">LV. ${st.level} • ${esc(st.name)}</p>
+            <p class="text-xs text-gray-300">Min. ${st.minExp} XP Tercapai</p>
+          </div>
+        `;
+      }
+
+      document.getElementById('adminPreviewModal').classList.remove('hidden');
+    }
+
+    function closeAdminPreview() {
+      stopPreview();
+      document.getElementById('adminPreviewCard')?.classList.remove('horror-shake');
+      document.getElementById('adminPreviewModal')?.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // FITUR BARU 3: ATUR LEVEL & XP KUSTOM AKUN GMAIL PERMANEN
+    // =========================================================================
+    function syncXpFromSelectedLevel() {
+      const lvl = parseInt(document.getElementById('customXpLevelSelect')?.value || '1', 10);
+      const st = customStages[lvl - 1] || DEFAULT_STAGES[lvl - 1] || DEFAULT_STAGES[0];
+      const xpInp = document.getElementById('customXpAmountInput');
+      if (xpInp && st) xpInp.value = st.minExp;
+    }
+
+    async function savePermanentUserLevelXp() {
+      const email = (document.getElementById('customXpGmailInput')?.value || '').trim().toLowerCase();
+      const level = parseInt(document.getElementById('customXpLevelSelect')?.value || '1', 10);
+      const xp = Math.max(0, parseInt(document.getElementById('customXpAmountInput')?.value || '0', 10));
+
+      if (!email || !email.includes('@')) return toast('Masukkan alamat Gmail yang valid');
+
+      customUserXpPresets[email] = {
+        email,
+        level,
+        xp,
+        updatedAt: new Date().toISOString()
+      };
+      await RetDB.set('customUserXpPresets', customUserXpPresets);
+
+      if (sbClient && adminSession?.user) {
+        try {
+          await sbClient.from('app_settings').upsert({
+            key: 'custom_user_xp_presets',
+            value: customUserXpPresets,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+
+          // Coba perbarui langsung tabel profiles jika kolom email tersedia di schema
+          await sbClient
+            .from('profiles')
+            .update({ level, xp, updated_at: new Date().toISOString() })
+            .ilike('email', email);
+        } catch (e) {}
+      }
+
+      renderCustomUserXpList();
+      toast(`Level ${level} (${xp} XP) permanen disimpan untuk ${email}!`);
+    }
+
+    async function deleteCustomUserXpPreset(email) {
+      delete customUserXpPresets[email];
+      await RetDB.set('customUserXpPresets', customUserXpPresets);
+      if (sbClient && adminSession?.user) {
+        try {
+          await sbClient.from('app_settings').upsert({
+            key: 'custom_user_xp_presets',
+            value: customUserXpPresets,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'key' });
+        } catch (e) {}
+      }
+      renderCustomUserXpList();
+      toast('Preset akun dihapus');
+    }
+
+    function renderCustomUserXpList() {
+      const box = document.getElementById('customUserXpList');
+      if (!box) return;
+      const entries = Object.values(customUserXpPresets || {});
+      if (!entries.length) {
+        box.innerHTML = `<p class="text-[11px] text-gray-400">Belum ada akun Gmail dengan Level &amp; XP kustom.</p>`;
+        return;
+      }
+      box.innerHTML = entries.map(item => {
+        const st = customStages[(item.level || 1) - 1] || DEFAULT_STAGES[0];
+        return `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-white truncate">${esc(item.email)}</p>
+              <p class="text-[11px] accent-text mt-0.5">LV. ${item.level} (${esc(st.name)}) • ${Number(item.xp || 0).toLocaleString()} XP</p>
+            </div>
+            <button type="button" onclick="deleteCustomUserXpPreset('${esc(item.email)}')" class="px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold shrink-0">Hapus</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function sendBroadcastAndRelease() {
+      const title = document.getElementById('notifTitleInput').value.trim();
+      const body = document.getElementById('notifBodyInput').value.trim();
+      const versionName = document.getElementById('releaseVersionNameInput').value.trim();
+      const versionCode = parseInt(document.getElementById('releaseVersionCodeInput').value || '0', 10);
+      const apkUrl = document.getElementById('releaseApkUrlInput').value.trim();
+
+      if (!title || !body) {
+        return toast('Judul dan isi notifikasi wajib diisi');
+      }
+
+      if (!sbClient || !adminSession?.user) {
+        return toast('Login admin online diperlukan untuk mengirim ke server');
+      }
+
+      try {
+        if (apkUrl) {
+          await sbClient.from('app_releases').insert({
+            version_name: versionName || 'Terbaru',
+            version_code: versionCode > 0 ? versionCode : Math.floor(Date.now() / 1000),
+            download_url: apkUrl,
+            release_notes: body,
+            is_published: true
+          });
+        }
+
+        const { error } = await sbClient.from('notifications').insert({
+          title,
+          body,
+          type: apkUrl ? 'apk_update' : 'announcement',
+          apk_url: apkUrl || null,
+          is_published: true
+        });
+        if (error) return toast(`Gagal kirim: ${error.message}`);
+
+        document.getElementById('notifTitleInput').value = '';
+        document.getElementById('notifBodyInput').value = '';
+        document.getElementById('releaseVersionNameInput').value = '';
+        document.getElementById('releaseVersionCodeInput').value = '';
+        document.getElementById('releaseApkUrlInput').value = '';
+        toast('Notifikasi & update berhasil dikirim ke semua pembaca!');
+        await loadAdminNotifHistory();
+      } catch (e) {
+        toast('Terjadi kesalahan saat mengirim notifikasi');
+      }
+    }
+
+    async function loadAdminNotifHistory() {
+      const box = document.getElementById('adminNotifHistoryList');
+      if (!box) return;
+      if (!sbClient) {
+        box.innerHTML = `<p class="text-[11px] text-gray-400">Tidak terhubung ke server.</p>`;
+        return;
+      }
+      try {
+        const { data: rows } = await sbClient
+          .from('notifications')
+          .select('id,title,body,apk_url,created_at')
+          .order('created_at', { ascending: false })
+          .limit(15);
+        if (!Array.isArray(rows) || !rows.length) {
+          box.innerHTML = `<p class="text-[11px] text-gray-400">Belum ada pengumuman terkirim.</p>`;
+          return;
+        }
+        box.innerHTML = rows.map(r => `
+          <div class="p-3 rounded-xl bg-black/45 border border-white/10 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-white truncate">${esc(r.title)}</p>
+              <p class="text-[11px] text-gray-300 mt-0.5">${esc(r.body)}</p>
+              ${r.apk_url ? `<p class="text-[10px] accent-text truncate mt-0.5">${esc(r.apk_url)}</p>` : ''}
+            </div>
+            <button type="button" onclick="deleteAdminNotif('${r.id}')" class="px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold shrink-0">Hapus</button>
+          </div>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function deleteAdminNotif(id) {
+      if (!sbClient || !adminSession?.user) return;
+      try {
+        await sbClient.from('notifications').delete().eq('id', id);
+        await loadAdminNotifHistory();
+        toast('Pengumuman dihapus');
+      } catch (e) {}
+    }
+
+    function setPromptMode(mode) {
+      promptMode = mode;
+      document.getElementById('modeNewBtn').className = `py-2.5 rounded-xl font-bold ${mode === 'new' ? 'accent-bg' : 'bg-white/10 text-gray-300'}`;
+      document.getElementById('modeContBtn').className = `py-2.5 rounded-xl font-bold ${mode === 'continue' ? 'accent-bg' : 'bg-white/10 text-gray-300'}`;
+    }
+
+    function generateAiPrompt() {
+      const title = document.getElementById('aiTitleInput').value.trim() || 'bebas';
+      const genre = document.getElementById('aiGenreInput').value.trim() || 'bebas';
+      const chars = document.getElementById('aiCharInput').value.trim() || 'bebas';
+      const range = document.getElementById('aiRangeInput').value.trim() || 'Chapter 1 - 30';
+      const premise = document.getElementById('aiPremiseInput').value.trim() || 'bebas';
+      const ghostTags = Object.keys(ghostAssets).map(t => `#${t}`).join(', ') || '#pocong, #kuntilanak';
+
+      const taskDesc = promptMode === 'new'
+        ? `MODE 1 - BUAT CERITA NOVEL BARU DARI AWAL\nJudul: ${title}\nGenre: ${genre}\nKarakter Utama & Pasangan: ${chars}\nTarget Chapter: ${range}\nKonsep / Premis: ${premise}\n(Jika ada bagian bertuliskan "bebas", tentukan sendiri secara kreatif dan konsisten!)`
+        : `MODE 2 - LANJUTKAN CHAPTER BERIKUTNYA\nJudul Novel: ${title}\nGenre: ${genre}\nKarakter: ${chars}\nChapter yang Harus Ditulis: ${range}\nRingkasan Cerita Sebelumnya: ${premise}`;
+
+      document.getElementById('aiPromptOutput').value = `Kamu adalah penulis web novel profesional berbahasa Indonesia untuk aplikasi RET NOVEL.\n\n${taskDesc}\n\nATURAN FORMAT WAJIB:\n1. Tulis cerita dalam bahasa Indonesia yang mengalir, dramatis, emosional, dan nyaman dibaca oleh sistem Text-to-Speech (TTS).\n2. Setiap chapter minimal 800-1500 kata dengan pemisah judul chapter yang jelas.\n3. Sisipkan pop-up interaktif di momen penting dengan format persis berikut:\n   - [SYSTEM: isi pemberitahuan sistem]\n   - [MESSAGE: Nama Pengirim: isi pesan masuk]\n   - [CALL: Nama Penelepon: isi percakapan telepon]\n   - [BANK: keterangan mutasi dana masuk]\n   - [JUMPSCARE: #tag_hantu | deskripsi teror] (pilihan tag hantu tersedia: ${ghostTags})\n4. JANGAN menulis kata instruksi musik seperti (sad song) atau (horror bgm) di dalam teks, karena sistem aplikasi otomatis menyesuaikan BGM dari alur cerita.`;
+    }
+
+    function copyAiPrompt() {
+      const out = document.getElementById('aiPromptOutput');
+      if (!out.value) return toast('Generate prompt terlebih dahulu');
+      out.select();
+      navigator.clipboard?.writeText(out.value);
+      toast('Prompt AI berhasil disalin!');
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('adminToast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._admToast);
+      window._admToast = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    async function bootstrapAdminDashboard() {
+      await loadAll();
+      renderGenrePicker();
+      renderChapterDrafts();
+      renderAdminNovelList();
+      renderCustomGenres();
+      renderPopupSounds();
+      renderGenreBgmList();
+      renderGhostList();
+      renderStagesEditor();
+      renderCustomUserXpList();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    (async () => {
+      const loggedIn = await initAdminAuth();
+      if (loggedIn) {
+        await bootstrapAdminDashboard();
+      } else if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    })();
+  </script>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      await LocalNotifications.requestPermissions();
+      await LocalNotifications.createChannel({
+        id: "ret_novel_admin",
+        name: "Notifikasi RET NOVEL Admin",
+        description: "Pemberitahuan sistem admin",
+        importance: 5,
+        visibility: 1,
+        vibration: true
+      });
+      window.kirimNotifPoni = async function(judul, pesan) {
+        await LocalNotifications.schedule({
+          notifications: [{
+            title: judul || "RET NOVEL ADMIN",
+            body: pesan || "Update admin baru",
+            id: Math.floor(Math.random() * 90000) + 1000,
+            channelId: "ret_novel_admin",
+            schedule: { at: new Date(Date.now() + 200) }
+          }]
+        });
+      };
+    }
+  } catch (e) {}
+});
+</script>
+</body>
+</html>

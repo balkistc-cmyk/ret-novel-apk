@@ -1,0 +1,45 @@
+name: 2. Build APK ADMIN (RET NOVEL ADMIN)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apk-ret-admin/**'
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Generate Logo & Build APK Admin
+        working-directory: apk-ret-admin
+        run: |
+          npm install
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#0B0D17' --splashBackgroundColor '#0B0D17'
+          sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n<\/manifest>/' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Admin
+        uses: actions/upload-artifact@v4
+        with:
+          name: RET-NOVEL-ADMIN
+          path: apk-ret-admin/android/app/build/outputs/apk/debug/app-debug.apk

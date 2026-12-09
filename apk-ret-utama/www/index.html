@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>RET NOVEL - Infinite Story Universe</title>
+  <title>BALRETIC NOVEL - Infinite Story Universe</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -286,7 +286,7 @@
         <i data-lucide="menu" class="w-6 h-6 accent-text"></i>
       </button>
       <div>
-        <h1 class="text-lg font-extrabold tracking-wide accent-text leading-none">RET NOVEL</h1>
+        <h1 class="text-lg font-extrabold tracking-wide accent-text leading-none">BALRETIC NOVEL</h1>
         <p class="text-[9px] tracking-[0.22em] text-gray-400 uppercase mt-1">INFINITE STORY UNIVERSE</p>
       </div>
     </div>
@@ -368,7 +368,7 @@
         <div class="min-w-0 flex-1 space-y-1">
           <p id="synSubGenre" class="text-xs font-bold accent-text tracking-wide"></p>
           <h2 id="synTitle" class="text-xl font-extrabold text-white uppercase leading-tight">JUDUL NOVEL</h2>
-          <p id="synMetaLine" class="text-xs text-gray-300 leading-relaxed">RET NOVEL • Chapter 1/1</p>
+          <p id="synMetaLine" class="text-xs text-gray-300 leading-relaxed">BALRETIC NOVEL • Chapter 1/1</p>
         </div>
       </div>
 
@@ -2535,10 +2535,10 @@
       const code = getMyReferralCode();
       const apkUrl = getAdminApkDownloadUrl();
       const baseUrl = window.location.href.split('#')[0].split('?')[0];
-      const inviteText = `Gabung di RET NOVEL! Link Undangan: ${baseUrl}?ref=${encodeURIComponent(code)} | Kode Referral: ${code} (+999 EXP) | Download APK: ${apkUrl}`;
+      const inviteText = `Gabung di BALRETIC NOVEL! Link Undangan: ${baseUrl}?ref=${encodeURIComponent(code)} | Kode Referral: ${code} (+999 EXP) | Download APK: ${apkUrl}`;
 
       if (navigator.share) {
-        navigator.share({ title: 'Undang Teman - RET NOVEL', text: inviteText, url: apkUrl })
+        navigator.share({ title: 'Undang Teman - BALRETIC NOVEL', text: inviteText, url: apkUrl })
           .catch(() => copyOrShareText(inviteText, 'Link undang teman & kode referral disalin!'));
       } else {
         copyOrShareText(inviteText, 'Link undang teman & kode referral disalin!');
@@ -3527,7 +3527,7 @@
       const saved = state.progressMap[novel.id];
 
       document.getElementById('synMetaLine').textContent =
-        `RET NOVEL • ${selChap.title} • Chapter ${selIdx + 1}/${totalCh}`;
+        `BALRETIC NOVEL • ${selChap.title} • Chapter ${selIdx + 1}/${totalCh}`;
       document.getElementById('synSelectedChapterLabel').textContent =
         `Ch. ${selIdx + 1} / ${totalCh}`;
 
@@ -5130,7 +5130,7 @@
     if (LocalNotif) {
       LocalNotif.schedule({
         notifications: [{
-          title: 'RET NOVEL • Mode Latar Belakang Aktif',
+          title: 'BALRETIC NOVEL • Mode Latar Belakang Aktif',
           body: 'Audio & pembacaan tetap berjalan walau keluar aplikasi atau layar mati.',
           id: 99901,
           ongoing: true,
@@ -5195,7 +5195,7 @@
       await LocalNotif.requestPermissions().catch(() => {});
       await LocalNotif.createChannel({
         id: 'ret_novel_alerts',
-        name: 'Pemberitahuan RET NOVEL',
+        name: 'Pemberitahuan BALRETIC NOVEL',
         description: 'Notifikasi bab baru & kontrol latar belakang',
         importance: 5,
         visibility: 1,
@@ -5205,7 +5205,7 @@
       window.kirimNotifPoni = async function(judul, pesan) {
         await LocalNotif.schedule({
           notifications: [{
-            title: judul || 'RET NOVEL',
+            title: judul || 'BALRETIC NOVEL',
             body: pesan || 'Ada pemberitahuan baru!',
             id: Math.floor(Math.random() * 90000) + 1000,
             channelId: 'ret_novel_alerts',

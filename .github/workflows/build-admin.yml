@@ -1,4 +1,4 @@
-name: 2. Build APK ADMIN (RET NOVEL ADMIN)
+name: 2. Build APK ADMIN (BALRETIC NOVEL ADMIN)
 
 on:
   workflow_dispatch:
@@ -41,5 +41,5 @@ jobs:
       - name: Upload APK Admin
         uses: actions/upload-artifact@v4
         with:
-          name: RET-NOVEL-ADMIN
+          name: BALRETIC-NOVEL-ADMIN
           path: apk-ret-admin/android/app/build/outputs/apk/debug/app-debug.apk

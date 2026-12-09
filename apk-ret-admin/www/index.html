@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RET NOVEL - Admin</title>
+  <title>BALRETIC NOVEL - Admin</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -80,7 +80,7 @@
         <i data-lucide="menu" class="w-5 h-5 accent-text"></i>
       </button>
       <div>
-        <h1 class="text-base font-extrabold tracking-wide accent-text leading-none">RET NOVEL ADMIN</h1>
+        <h1 class="text-base font-extrabold tracking-wide accent-text leading-none">BALRETIC NOVEL ADMIN</h1>
         <p id="headerSub" class="text-[10px] tracking-[0.2em] text-gray-400 uppercase mt-1">PANEL KONTROL</p>
       </div>
     </div>
@@ -283,7 +283,7 @@
         <h2 class="text-sm font-extrabold uppercase tracking-wider accent-text">Notifikasi &amp; Update APK ke Pembaca</h2>
         <p class="text-[11px] text-gray-400">Kirim pengumuman atau versi APK terbaru (contoh: dari GitHub Releases) langsung ke halaman utama pembaca.</p>
 
-        <input id="notifTitleInput" type="text" placeholder="Judul Notifikasi (contoh: Update RET NOVEL v2.0)" class="field" />
+        <input id="notifTitleInput" type="text" placeholder="Judul Notifikasi (contoh: Update BALRETIC NOVEL v2.0)" class="field" />
         <textarea id="notifBodyInput" rows="3" placeholder="Isi pesan pengumuman atau catatan pembaruan..." class="field"></textarea>
 
         <div class="grid grid-cols-2 gap-2">
@@ -1808,7 +1808,7 @@
         ? `MODE 1 - BUAT CERITA NOVEL BARU DARI AWAL\nJudul: ${title}\nGenre: ${genre}\nKarakter Utama & Pasangan: ${chars}\nTarget Chapter: ${range}\nKonsep / Premis: ${premise}\n(Jika ada bagian bertuliskan "bebas", tentukan sendiri secara kreatif dan konsisten!)`
         : `MODE 2 - LANJUTKAN CHAPTER BERIKUTNYA\nJudul Novel: ${title}\nGenre: ${genre}\nKarakter: ${chars}\nChapter yang Harus Ditulis: ${range}\nRingkasan Cerita Sebelumnya: ${premise}`;
 
-      document.getElementById('aiPromptOutput').value = `Kamu adalah penulis web novel profesional berbahasa Indonesia untuk aplikasi RET NOVEL.\n\n${taskDesc}\n\nATURAN FORMAT WAJIB:\n1. Tulis cerita dalam bahasa Indonesia yang mengalir, dramatis, emosional, dan nyaman dibaca oleh sistem Text-to-Speech (TTS).\n2. Setiap chapter minimal 800-1500 kata dengan pemisah judul chapter yang jelas.\n3. Sisipkan pop-up interaktif di momen penting dengan format persis berikut:\n   - [SYSTEM: isi pemberitahuan sistem]\n   - [MESSAGE: Nama Pengirim: isi pesan masuk]\n   - [CALL: Nama Penelepon: isi percakapan telepon]\n   - [BANK: keterangan mutasi dana masuk]\n   - [JUMPSCARE: #tag_hantu | deskripsi teror] (pilihan tag hantu tersedia: ${ghostTags})\n4. JANGAN menulis kata instruksi musik seperti (sad song) atau (horror bgm) di dalam teks, karena sistem aplikasi otomatis menyesuaikan BGM dari alur cerita.`;
+      document.getElementById('aiPromptOutput').value = `Kamu adalah penulis web novel profesional berbahasa Indonesia untuk aplikasi BALRETIC NOVEL.\n\n${taskDesc}\n\nATURAN FORMAT WAJIB:\n1. Tulis cerita dalam bahasa Indonesia yang mengalir, dramatis, emosional, dan nyaman dibaca oleh sistem Text-to-Speech (TTS).\n2. Setiap chapter minimal 800-1500 kata dengan pemisah judul chapter yang jelas.\n3. Sisipkan pop-up interaktif di momen penting dengan format persis berikut:\n   - [SYSTEM: isi pemberitahuan sistem]\n   - [MESSAGE: Nama Pengirim: isi pesan masuk]\n   - [CALL: Nama Penelepon: isi percakapan telepon]\n   - [BANK: keterangan mutasi dana masuk]\n   - [JUMPSCARE: #tag_hantu | deskripsi teror] (pilihan tag hantu tersedia: ${ghostTags})\n4. JANGAN menulis kata instruksi musik seperti (sad song) atau (horror bgm) di dalam teks, karena sistem aplikasi otomatis menyesuaikan BGM dari alur cerita.`;
     }
 
     function copyAiPrompt() {
@@ -1859,7 +1859,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await LocalNotifications.requestPermissions();
       await LocalNotifications.createChannel({
         id: "ret_novel_admin",
-        name: "Notifikasi RET NOVEL Admin",
+        name: "Notifikasi BALRETIC NOVEL Admin",
         description: "Pemberitahuan sistem admin",
         importance: 5,
         visibility: 1,
@@ -1868,7 +1868,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.kirimNotifPoni = async function(judul, pesan) {
         await LocalNotifications.schedule({
           notifications: [{
-            title: judul || "RET NOVEL ADMIN",
+            title: judul || "BALRETIC NOVEL ADMIN",
             body: pesan || "Update admin baru",
             id: Math.floor(Math.random() * 90000) + 1000,
             channelId: "ret_novel_admin",
